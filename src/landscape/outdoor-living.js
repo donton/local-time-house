@@ -4,7 +4,7 @@ import { LV } from '../config/constants.js';
 import { RT, smoke, skyFx, tweenTo, act, markShadows } from '../core/state.js';
 import { MATS, M, exteriorLightsOnly } from '../core/materials.js';
 import { applySceneTheme, registerOutdoorNightHook } from '../house/lighting.js';
-import { LAND, SEASONS, PATIO_AT, PLANTS, decid, canopies, twigs, cones, mtx, sc, ps, snowParts, groundMat, clearMat } from './terrain-and-trees.js';
+import { LAND, SEASONS, PATIO_AT, PLANTS, decid, canopies, twigs, cones, mtx, sc, ps, snowParts, groundMat, clearMat, BOLLARD_HALOS } from './terrain-and-trees.js';
 
 /* =====================================================================
    BRICK PATIO & FIRE PIT HEARTH — Double-Lobed Terrace under White Birches
@@ -39,14 +39,28 @@ const PATIO = (() => {
   const brickMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), mortarMat = new THREE.MeshStandardMaterial({ color: 0xC9C6BF, roughness: 1 });
   exteriorLightsOnly(brickMat); exteriorLightsOnly(mortarMat);
   const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(BL, 0.18, BW), brickMat, list.length);
-  const bed = new THREE.InstancedMesh(new THREE.BoxGeometry(BL + J, 0.14, BW + J), mortarMat, list.length);
   const o3 = new THREE.Object3D(), col = new THREE.Color();
   list.forEach(([x, z], i) => {
     o3.position.set(x, 0.05, z); o3.updateMatrix(); bricks.setMatrixAt(i, o3.matrix);
-    o3.position.set(x, 0.0, z); o3.updateMatrix(); bed.setMatrixAt(i, o3.matrix);
     const v = (88 + Math.random() * 30) / 255; bricks.setColorAt(i, col.setRGB(v - 0.03, v, v + 0.05, THREE.SRGBColorSpace));
   });
-  bricks.receiveShadow = bed.receiveShadow = true; grp.add(bed, bricks);
+  // Single low-poly two-lobe mortar bed (~160 tris) instead of 829 instanced boxes (9,948 tris)
+  const makeLobe = (lx, lz, rx, rz) => {
+    const sh = new THREE.Shape();
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * Math.PI * 2, w = wob(a) * 1.02;
+      const px = lx + Math.cos(a) * rx * w, pz = lz + Math.sin(a) * rz * w;
+      if (i === 0) sh.moveTo(px, -pz); else sh.lineTo(px, -pz);
+    }
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, -0.05, 0);
+    const m = new THREE.Mesh(g, mortarMat);
+    m.receiveShadow = true;
+    return m;
+  };
+  bricks.receiveShadow = true;
+  grp.add(makeLobe(-4.2, -0.3, 6.8, 5.6), makeLobe(5.2, 0.3, 6.2, 5.6), bricks);
 
   // 1. DINING TERRACE (Lobe 2 at x = 5.2, z = 0.3)
   const diningGrp = new THREE.Group();
@@ -160,7 +174,7 @@ const PATIO = (() => {
     if (firepitAct) firepitAct.on = fireOn;
     coals.material.emissiveIntensity = fireOn ? 2.4 : 0;
     flames.visible = fireOn;
-    patioFireLight.visible = true;
+    patioFireLight.visible = fireOn;
     patioFireLight.intensity = fireOn ? 5.2 : 0;
     pSmoke.forEach(sp => { sp.visible = fireOn; });
   };
@@ -556,7 +570,7 @@ const GRILL = (() => {
   b(1.12, 0.16, 1.88, 0.66, 0.66, 0, stTop, lidPv);
   b(0.07, 0.07, 1.45, 1.52, 0.24, 0, chr, lidPv);
   for (const sz of [-0.65, 0.65]) b(0.12, 0.06, 0.06, 1.46, 0.24, sz, chr, lidPv);
-  const light = new THREE.PointLight(0xff7a2e, 0, 7, 2); light.position.set(0, 3.2, 0); light.visible = true; grp.add(light);
+  const light = new THREE.PointLight(0xff7a2e, 0, 7, 2); light.position.set(0, 3.2, 0); light.visible = false; grp.add(light);
   const gSmoke = [];
   for (let i = 0; i < 6; i++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xd8d4ce, transparent: true, opacity: 0, depthWrite: false }));
@@ -568,6 +582,7 @@ const GRILL = (() => {
     tweenTo(lidPv.rotation, 'z', on ? 1.08 : 0, 0.65);
     coalM.emissiveIntensity = on ? 2.2 : 0;
     food.visible = on;
+    light.visible = on;
     light.intensity = on ? 3.8 : 0;
     gSmoke.forEach(sp => { sp.visible = on; });
   };
@@ -578,6 +593,7 @@ RT.siteReady = true; markShadows();
 function applySeason(name) {
   const S = SEASONS[name];
   groundMat.color.set(S.ground); clearMat.color.set(S.clearing);
+  twigs.visible = S.bare > 0.01;
   const c = new THREE.Color();
   decid.forEach((t, i) => {
     const bare = t.k < S.bare;
@@ -608,6 +624,7 @@ applySceneTheme();
 registerOutdoorNightHook(on => {
   WEST_DECK.setNight(on);
   PATIO.setPatioFire(on);
+  if (BOLLARD_HALOS) BOLLARD_HALOS.visible = on;
 });
 
 export { PATIO, WEST_DECK, GRILL, applySeason };

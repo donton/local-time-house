@@ -79,6 +79,7 @@ const WX_SVG = {
 };
 
 let _lastShadowSig = '';
+let _lastLiveSig = '';
 let _prevUI = {};
 
 export function applyState() {
@@ -177,17 +178,22 @@ export function applyState() {
   const mlp = document.getElementById('mlive-pill');
   if (lp || mlp) {
     const w = RT.andesWx;
-    const wxHtml = w && typeof w === 'object' ? `<span class="lp-sep">·</span>${WX_SVG[w.key] || ''}<span>${w.temp}°</span>` : '';
-    const wxTip = w && typeof w === 'object' ? ` · ${w.temp}°F ${w.label}` : '';
-    const tLbl = localTimeAndes().label;
-    const syncLivePill = (el, verb) => {
-      if (!el) return;
-      el.classList.toggle('live', !!RT.liveTime);
-      el.innerHTML = RT.liveTime ? `<span>${tLbl}</span>${wxHtml}` : `${WX_SVG.sync}<span>Reset to live</span>`;
-      el.title = RT.liveTime ? `Synced to real-time Andes, NY${wxTip}` : `${verb} to reset Season, Day & Sun to real-time Andes, NY`;
-    };
-    syncLivePill(lp, 'Click');
-    syncLivePill(mlp, 'Tap');
+    const minKey = Math.floor(Date.now() / 60000);
+    const liveSig = `${RT.liveTime ? 1 : 0}|${minKey}|${w && typeof w === 'object' ? `${w.key}:${w.temp}:${w.label}` : ''}`;
+    if (liveSig !== _lastLiveSig) {
+      _lastLiveSig = liveSig;
+      const wxHtml = w && typeof w === 'object' ? `<span class="lp-sep">·</span>${WX_SVG[w.key] || ''}<span>${w.temp}°</span>` : '';
+      const wxTip = w && typeof w === 'object' ? ` · ${w.temp}°F ${w.label}` : '';
+      const tLbl = RT.liveTime ? localTimeAndes().label : '';
+      const syncLivePill = (el, verb) => {
+        if (!el) return;
+        el.classList.toggle('live', !!RT.liveTime);
+        el.innerHTML = RT.liveTime ? `<span>${tLbl}</span>${wxHtml}` : `${WX_SVG.sync}<span>Reset to live</span>`;
+        el.title = RT.liveTime ? `Synced to real-time Andes, NY${wxTip}` : `${verb} to reset Season, Day & Sun to real-time Andes, NY`;
+      };
+      syncLivePill(lp, 'Click');
+      syncLivePill(mlp, 'Tap');
+    }
   }
   const shadowSig = `${state.floors}|${state.walls}|${state.roof}|${e}|${state.sun}|${state.season}|${state.night}`;
   if (shadowSig !== _lastShadowSig) { _lastShadowSig = shadowSig; markShadows(); }
@@ -284,26 +290,4 @@ document.getElementById('btn-reset').addEventListener('click', () => { camera.po
 // Wire Timeline & Build mode buttons through MODES (supporting dynamic import() lazy loading)
 document.getElementById('btn-timeline').addEventListener('click', () => MODES.enterTimeline());
 document.getElementById('btn-build').addEventListener('click', () => MODES.enterBuild());
-
-{
-  const el = renderer.domElement;
-  let overCanvas = false, spacePan = false;
-  el.addEventListener('pointerenter', () => { overCanvas = true; });
-  el.addEventListener('pointerleave', () => { overCanvas = false; });
-  const setPan = on => {
-    spacePan = on;
-    controls.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-    el.style.cursor = on ? 'grab' : '';
-  };
-  addEventListener('keydown', e => {
-    if (e.code !== 'Space' || WALK.on || !overCanvas) return;
-    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
-    e.preventDefault();
-    if (!spacePan) setPan(true);
-  });
-  addEventListener('keyup', e => { if (e.code === 'Space' && spacePan) setPan(false); });
-  addEventListener('blur', () => { if (spacePan) setPan(false); });
-  el.addEventListener('pointerdown', () => { if (spacePan) el.style.cursor = 'grabbing'; });
-  el.addEventListener('pointerup', () => { if (spacePan) el.style.cursor = 'grab'; });
-}
 

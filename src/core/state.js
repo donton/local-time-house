@@ -190,11 +190,11 @@ export function markObjBoundsDirty(obj) {
   });
 }
 
-export function tweenTo(obj, key, to, dur, isDrawer = false) {
+export function tweenTo(obj, key, to, dur, isDrawer = false, onDone = null) {
   for (let i = TWEENS.length - 1; i >= 0; i--) {
     if (TWEENS[i].obj === obj && TWEENS[i].key === key) TWEENS.splice(i, 1);
   }
-  TWEENS.push({ obj, key, from: obj[key], to, t: 0, dur, isDrawer });
+  TWEENS.push({ obj, key, from: obj[key], to, t: 0, dur, isDrawer, onDone });
   wake();
 }
 

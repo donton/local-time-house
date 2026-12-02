@@ -11,12 +11,42 @@ import { G } from './site-and-floors.js';
    KITCHEN CONTENTS — real things inside the cabinets, drawers, dishwasher and fridge.
    Items are built per container and merged by material (a bag), so a full kitchen is a few dozen draw calls.
    ===================================================================== */
+const _KVC_MATS = {
+  matte: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, metalness: 0 }),
+  satin: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.42, metalness: 0.05 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.34, metalness: 0.65 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.46, depthWrite: false }),
+};
+Object.entries(_KVC_MATS).forEach(([n, m]) => { m.name = 'kvc_' + n; });
+const _tmpCol = new THREE.Color();
+
 class Bag {
   constructor() { this.m = new Map(); }
-  add(g, mat) { let a = this.m.get(mat); if (!a) this.m.set(mat, a = []); a.push(g); }
+  add(g, mat) {
+    let realMat = mat;
+    if (mat && mat.__kvc) {
+      realMat = mat.mat;
+      const count = g.attributes.position.count;
+      const cols = new Float32Array(count * 3);
+      const { r, g: cg, b } = mat.col;
+      for (let i = 0; i < count; i++) { cols[i * 3] = r; cols[i * 3 + 1] = cg; cols[i * 3 + 2] = b; }
+      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    }
+    let a = this.m.get(realMat); if (!a) this.m.set(realMat, a = []); a.push(g);
+  }
   flush(parent, { keep = false, cutAxis = null } = {}) {
     for (const [mat, list] of this.m) {
-      const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);
+      let geo;
+      if (list.length === 1) {
+        geo = list[0];
+      } else {
+        const norm = list.map(g => (g.index ? g.toNonIndexed() : g));
+        geo = mergeGeometries(norm, false);
+        for (let i = 0; i < list.length; i++) {
+          if (norm[i] !== list[i]) norm[i].dispose();
+          list[i].dispose();
+        }
+      }
       const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.castShadow = false;
       mesh.userData.room = 'kitchen'; mesh.userData.phase = 'furniture'; if (keep) mesh.userData.keep = true; if (cutAxis) mesh.userData.cutAxis = cutAxis;
       parent.add(mesh);
@@ -25,7 +55,14 @@ class Bag {
   }
 }
 const KMAT = {};
-const km = (k, color, rough = 0.6, metal = 0, o) => KMAT[k] || (KMAT[k] = Object.assign(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), o || {}));
+const km = (k, color, rough = 0.6, metal = 0, o) => {
+  if (KMAT[k]) return KMAT[k];
+  const bucket = (o && o.transparent) ? _KVC_MATS.glass
+    : metal >= 0.35 ? _KVC_MATS.metal
+    : rough <= 0.55 ? _KVC_MATS.satin
+    : _KVC_MATS.matte;
+  return (KMAT[k] = { __kvc: true, mat: bucket, col: _tmpCol.set(color).clone() });
+};
 const kGlass = () => km('glass', 0xD7EAF0, 0.05, 0, { transparent: true, opacity: 0.38, depthWrite: false });
 const kSteel = () => km('steelI', 0xB9BDC0, 0.3, 0.85);
 const kBlack = () => km('blkI', 0x2B2B2D, 0.6);
@@ -187,7 +224,8 @@ function buildKitchen(g) {
     if (k === 'tm' && content === 'tip') {
       // false front over the sink bowl: tips down on a bottom hinge, carrying a small tray (sponge, brush) on its back
       const tw = 0.3, ta = u0 + 0.12, tb = u1 - 0.12, x0 = face - dir * tw, hy = y0 + G;
-      const bx = (xs, ys, zs) => { const [xa, xb] = xs[0] < xs[1] ? xs : [xs[1], xs[0]]; box(g, [xa, xb], ys, zs, 'carcassIn', R); };
+      const inner = new THREE.Group(); inner.visible = false; g.add(inner);
+      const bx = (xs, ys, zs) => { const [xa, xb] = xs[0] < xs[1] ? xs : [xs[1], xs[0]]; box(inner, [xa, xb], ys, zs, 'carcassIn', R); };
       bx([face, x0], [y0 + 0.1, y0 + 0.13], [ta, tb]);                                              // tray floor
       bx([face, x0], [y0 + 0.1, y0 + 0.3], [ta, ta + 0.03]); bx([face, x0], [y0 + 0.1, y0 + 0.3], [tb - 0.03, tb]);   // ends
       bx([x0, x0 + dir * 0.03], [y0 + 0.1, y0 + 0.3], [ta, tb]);                                    // back wall
@@ -196,25 +234,32 @@ function buildKitchen(g) {
       bag.add(new THREE.BoxGeometry(0.16, 0.06, 0.3).translate(cx, y0 + 0.16, zc - 0.5), sp); bag.add(new THREE.BoxGeometry(0.16, 0.03, 0.3).translate(cx, y0 + 0.205, zc - 0.5), sg);
       bag.add(new THREE.BoxGeometry(0.1, 0.07, 0.4).translate(cx, y0 + 0.165, zc + 0.15), br);
       bag.add(new THREE.CylinderGeometry(0.06, 0.06, 0.15, 12).translate(cx, y0 + 0.205, zc + 0.6), km('soap', 0x6FA3C7, 0.4));
-      bag.flush(g);
-      g.children.slice(n0).forEach(m => { m.userData.keep = true; });
+      bag.flush(inner);
+      g.children.slice(n0).forEach(m => m.traverse(o => { o.userData.keep = true; }));
       const pv = pivotFrom(g, n0, face, hy, 0);
-      return act(pv, { kind: 'cabinet', label: d => d.on ? 'Close the tray' : 'Tip out the tray', run: d => tweenTo(pv.rotation, 'z', d.on ? -dir * 1.2 : 0, 0.6) });
+      return act(pv, { kind: 'cabinet', label: d => d.on ? 'Close the tray' : 'Tip out the tray', run: d => {
+        if (d.on) inner.visible = true;
+        tweenTo(pv.rotation, 'z', d.on ? -dir * 1.2 : 0, 0.6, false, d.on ? null : () => { inner.visible = false; });
+      } });
     }
     if (k === 'tm') {
       const D = Dov || 1.55, t = 0.04, a0 = u0 + 0.1, a1 = u1 - 0.1, b0 = y0 + 0.12, b1 = y1 - 0.18;
+      const inner = new THREE.Group(); inner.visible = false; g.add(inner);
       const bx = (ua, ub, ya, yb, da, db) => along === 'x'
-        ? box(g, [ua, ub], [ya, yb], [Math.min(face - dir * da, face - dir * db), Math.max(face - dir * da, face - dir * db)], 'carcassIn', R)
-        : box(g, [Math.min(face - dir * da, face - dir * db), Math.max(face - dir * da, face - dir * db)], [ya, yb], [ua, ub], 'carcassIn', R);
+        ? box(inner, [ua, ub], [ya, yb], [Math.min(face - dir * da, face - dir * db), Math.max(face - dir * da, face - dir * db)], 'carcassIn', R)
+        : box(inner, [Math.min(face - dir * da, face - dir * db), Math.max(face - dir * da, face - dir * db)], [ya, yb], [ua, ub], 'carcassIn', R);
       bx(a0, a0 + t, b0, b1, 0.01, D); bx(a1 - t, a1, b0, b1, 0.01, D);
       bx(a0, a1, b0, b0 + t, 0.01, D); bx(a0, a1, b0, b1, D - t, D);
       if (content && DR[content]) {
         const bag = new Bag(), E = Emit(bag, kframe(along, face, dir));
-        DR[content](E, { u0: a0 + t, u1: a1 - t, y: b0 + t, d0: 0.06, d1: D - t - 0.02 }); bag.flush(g);
+        DR[content](E, { u0: a0 + t, u1: a1 - t, y: b0 + t, d0: 0.06, d1: D - t - 0.02 }); bag.flush(inner);
       }
-      g.children.slice(n0).forEach(m => { m.userData.keep = true; });
+      g.children.slice(n0).forEach(m => m.traverse(o => { o.userData.keep = true; }));
       const pv = pivotFrom(g, n0, 0, 0, 0), key = along === 'x' ? 'z' : 'x';
-      return act(pv, { kind: 'cabinet', label: d => d.on ? 'Close drawer' : 'Open drawer', run: d => tweenTo(pv.position, key, d.on ? dir * 1.25 : 0, 0.45, true) });
+      return act(pv, { kind: 'cabinet', label: d => d.on ? 'Close drawer' : 'Open drawer', run: d => {
+        if (d.on) inner.visible = true;
+        tweenTo(pv.position, key, d.on ? dir * 1.25 : 0, 0.45, true, d.on ? null : () => { inner.visible = false; });
+      } });
     }
     const hinge = Math.abs(hu - u0) < Math.abs(hu - u1) ? u1 - G : u0 + G, sgn = Math.sign(hu - hinge);
     const pv = along === 'x' ? pivotFrom(g, n0, hinge, 0, face) : pivotFrom(g, n0, face, 0, hinge);

@@ -74,7 +74,7 @@ function box(parent, [x0, x1], [y0, y1], [z0, z1], matName, opts) {
 }
 // Box with softly rounded edges (cabinet fronts): the bevel catches light, so edges read instead of vanishing.
 function rbox(parent, [x0, x1], [y0, y1], [z0, z1], matName, opts, r = 0.004) {
-  const g = new RoundedBoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), 2, r);
+  const g = new RoundedBoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), 1, r);
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.userData.boxUV = true;
   return addGeo(parent, g, matName, opts);
 }

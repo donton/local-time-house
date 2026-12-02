@@ -873,7 +873,8 @@ function bdApplyEnv(dt, immediate) {
   const hasLight = BD.t >= 0.53;
   const extK = BD.t >= 0.85 ? Math.min(1, Math.max(0, (BD.sunCur - 16.0) / 2.0)) : 0;
   const intK = hasLight ? Math.max(0.55, extK) : 0;
-  for (const { L, cd } of nightRig) {
+  for (const { L, cd, mode } of nightRig) {
+    if (mode === 'track') { L.visible = false; L.intensity = 0; continue; }
     const k = L.userData.ext ? extK : intK;
     L.visible = true;
     L.intensity = k > 0.01 ? cd * NIGHTSET.dim * k : 0;

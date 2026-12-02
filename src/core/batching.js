@@ -53,6 +53,26 @@ import { PATIO, WEST_DECK, GRILL } from '../landscape/outdoor-living.js';
   }
 
 
+function roomBucket(m) {
+  if (m.userData.phase !== 'furniture') return '';
+  const r = m.userData.room;
+  return (r === 'guestBed' || r === 'office' || r === 'bedroom' || r === 'loft') ? 'earlyF' : '';
+}
+
+function safeMerge(geos) {
+  let hasIdx = false, hasNonIdx = false;
+  for (let i = 0; i < geos.length; i++) {
+    if (geos[i].index) hasIdx = true; else hasNonIdx = true;
+  }
+  const src = (hasIdx && hasNonIdx) ? geos.map(g => (g.index ? g.toNonIndexed() : g)) : geos;
+  const merged = mergeGeometries(src, false);
+  for (let i = 0; i < geos.length; i++) {
+    if (src[i] !== geos[i]) src[i].dispose();
+    geos[i].dispose();
+  }
+  return merged;
+}
+
 export function batchGroupDeep(grp, skipSet) {
   grp.updateMatrixWorld(true);
   const invGrp = new THREE.Matrix4().copy(grp.matrixWorld).invert();
@@ -63,7 +83,7 @@ export function batchGroupDeep(grp, skipSet) {
   });
   for (const m of candidates) {
     const g = m.geometry, attrSig = Object.keys(g.attributes).sort().join(',');
-    const bKey = `${m.material.uuid}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.layers.mask}|${g.index ? 1 : 0}|${attrSig}`;
+    const bKey = `${m.material.uuid}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.layers.mask}|${attrSig}`;
     let list = buckets.get(bKey);
     if (!list) { list = []; buckets.set(bKey, list); }
     list.push(m);
@@ -75,7 +95,7 @@ export function batchGroupDeep(grp, skipSet) {
       localM.multiplyMatrices(invGrp, m.matrixWorld);
       const cg = m.geometry.clone(); cg.applyMatrix4(localM); return cg;
     });
-    const merged = mergeGeometries(geos, false);
+    const merged = safeMerge(geos);
     if (!merged) continue;
     const ref = list[0], bm = new THREE.Mesh(merged, ref.material);
     bm.castShadow = ref.castShadow; bm.receiveShadow = ref.receiveShadow; bm.layers.mask = ref.layers.mask;
@@ -88,18 +108,16 @@ export function batchGroupDeep(grp, skipSet) {
 function batchRigidSubgroup(grp, skipSet, preserveAct = null) {
   if (!grp || !grp.isObject3D) return;
   grp.updateMatrixWorld(true);
-  const invGrp = new THREE.Matrix4().copy(grp.matrixWorld).invert();
   const buckets = new Map();
   for (const m of grp.children.slice()) {
     if (!m.isMesh || m.isInstancedMesh || Array.isArray(m.material) || skipSet.has(m) || m.userData.noMerge) continue;
     if (m.material && m.material.transparent && m.material.opacity === 0) continue;
     const g = m.geometry, attrSig = Object.keys(g.attributes).sort().join(',');
-    const bKey = `${m.material.uuid}|${m.userData.phase || ''}|${m.userData.room || ''}|${m.userData.cutAxis || ''}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.layers.mask}|${m.userData.passable ? 1 : 0}|${g.index ? 1 : 0}|${attrSig}`;
+    const bKey = `${m.material.uuid}|${m.userData.phase || ''}|${m.userData.room || ''}|${m.userData.cutAxis || ''}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.layers.mask}|${m.userData.passable ? 1 : 0}|${attrSig}`;
     let list = buckets.get(bKey);
     if (!list) { list = []; buckets.set(bKey, list); }
     list.push(m);
   }
-  const localM = new THREE.Matrix4();
   for (const list of buckets.values()) {
     if (list.length < 2) continue;
     const geos = list.map(m => {
@@ -108,7 +126,7 @@ function batchRigidSubgroup(grp, skipSet, preserveAct = null) {
       cg.applyMatrix4(m.matrix);
       return cg;
     });
-    const merged = mergeGeometries(geos, false);
+    const merged = safeMerge(geos);
     if (!merged) continue;
     const ref = list[0], bm = new THREE.Mesh(merged, ref.material);
     bm.castShadow = ref.castShadow; bm.receiveShadow = ref.receiveShadow; bm.layers.mask = ref.layers.mask;
@@ -127,9 +145,13 @@ export function batchSceneGeometries() {
   }
 
   root.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh || actOf(o)) return;
+    if (!o.isMesh || o.isInstancedMesh) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     const b = o.geometry.boundingBox, maxDim = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+    if (actOf(o)) {
+      if (maxDim < 0.85) o.castShadow = false;
+      return;
+    }
     if (maxDim < 1.6) o.castShadow = false;
     if (maxDim < 0.85) { o.receiveShadow = false; o.layers.set(1); TINY.push(o); }
   });
@@ -158,8 +180,8 @@ export function batchSceneGeometries() {
       }
       const g = m.geometry;
       const attrSig = Object.keys(g.attributes).sort().join(',');
-      const cQ = Math.round(el.c * 4) / 4;
-      const bKey = `${el.key}|${el.axis}|${cQ}|${el.wing ? 1 : 0}|${el.hide ? 1 : 0}|${el.base.uuid}|${m.userData.phase || ''}|${m.userData.room || ''}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.layers.mask}|${m.userData.passable ? 1 : 0}|${g.index ? 1 : 0}|${attrSig}`;
+      const cQ = Math.round(el.c * 1.5) / 1.5;
+      const bKey = `${el.key}|${el.axis}|${cQ}|${el.wing ? 1 : 0}|${el.hide ? 1 : 0}|${el.base.uuid}|${m.userData.phase || ''}|${roomBucket(m)}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.layers.mask}|${m.userData.passable ? 1 : 0}|${attrSig}`;
       let list = cutBuckets.get(bKey);
       if (!list) { list = []; cutBuckets.set(bKey, list); }
       list.push(el);
@@ -177,7 +199,7 @@ export function batchSceneGeometries() {
         cg.applyMatrix4(localM);
         return cg;
       });
-      const merged = mergeGeometries(geos, false);
+      const merged = safeMerge(geos);
       if (!merged) { for (const el of list) keptCutEls.push(el); continue; }
 
       let bCap = null;
@@ -191,8 +213,8 @@ export function batchSceneGeometries() {
             cg.applyMatrix4(localM);
             return cg;
           });
-          const mergedCap = capGeos.length === 1 ? capGeos[0] : mergeGeometries(capGeos, false);
-          if (!mergedCap) { for (const el of list) keptCutEls.push(el); continue; }
+          const mergedCap = capGeos.length === 1 ? capGeos[0] : safeMerge(capGeos);
+          if (!mergedCap) { merged.dispose(); for (const el of list) keptCutEls.push(el); continue; }
           bCap = new THREE.Mesh(mergedCap, capEls[0].cap.material);
           bCap.visible = false; bCap.receiveShadow = true; bCap.userData.nocut = true;
           if (ref.m.userData.phase) bCap.userData.phase = ref.m.userData.phase;
@@ -245,7 +267,7 @@ export function batchSceneGeometries() {
     for (const m of candidates) {
       const g = m.geometry;
       const attrSig = Object.keys(g.attributes).sort().join(',');
-      const bKey = `${m.material.uuid}|${m.userData.phase || ''}|${m.userData.room || ''}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.layers.mask}|${m.userData.passable ? 1 : 0}|${g.index ? 1 : 0}|${attrSig}`;
+      const bKey = `${m.material.uuid}|${m.userData.phase || ''}|${roomBucket(m)}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.layers.mask}|${m.userData.passable ? 1 : 0}|${attrSig}`;
       let list = buckets.get(bKey);
       if (!list) { list = []; buckets.set(bKey, list); }
       list.push(m);
@@ -260,7 +282,7 @@ export function batchSceneGeometries() {
         cg.applyMatrix4(localM);
         return cg;
       });
-      const merged = mergeGeometries(geos, false);
+      const merged = safeMerge(geos);
       if (!merged) continue;
       const ref = list[0], bm = new THREE.Mesh(merged, ref.material);
       bm.castShadow = ref.castShadow; bm.receiveShadow = ref.receiveShadow; bm.layers.mask = ref.layers.mask;

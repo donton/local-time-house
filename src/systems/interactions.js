@@ -24,12 +24,12 @@ function drawFire(ctx, w, h, t) {
   ctx.fillStyle = '#3a2214'; ctx.fillRect(w * 0.18, h * 0.86, w * 0.64, h * 0.08);   // logs
 }
 const fireMat = new THREE.MeshBasicMaterial({ map: fireTex });
-const fireLight = new THREE.PointLight(0xff8a3c, 0, 7, 2); fireLight.visible = true;
+const fireLight = new THREE.PointLight(0xff8a3c, 0, 7, 2); fireLight.visible = false;
 
 const tvCan = document.createElement('canvas'); tvCan.width = 256; tvCan.height = 148;
 const tvCtx = tvCan.getContext('2d');
 const tvTex = new THREE.CanvasTexture(tvCan); tvTex.colorSpace = THREE.SRGBColorSpace;
-const tvLight = new THREE.PointLight(0x9fb8ff, 0, 8, 2); tvLight.visible = true;
+const tvLight = new THREE.PointLight(0x9fb8ff, 0, 8, 2); tvLight.visible = false;
 
 const TV_CH = ['', 'Fireplace channel', 'Catskills at dusk', 'Color bars', 'The big game'];
 function drawTV(ch, t) {
@@ -95,7 +95,7 @@ function skyWeather(open, [x0, x1, za, zb], top) {
       RT.FX_FIRE.group.add(sp); smoke.push(sp);
     }
     act(RT.FX_FIRE.glass, { kind: 'fireplace', label: d => d.on ? 'Put out the fire' : 'Light the fire', run: d => {
-      RT.FX_FIRE.glass.material = d.on ? fireMat : M('frame'); fireLight.intensity = d.on ? 7 : 0; smoke.forEach(sp => { if (!sp.userData.origin) sp.visible = d.on; }); } });
+      RT.FX_FIRE.glass.material = d.on ? fireMat : M('frame'); fireLight.visible = d.on; fireLight.intensity = d.on ? 7 : 0; smoke.forEach(sp => { if (!sp.userData.origin) sp.visible = d.on; }); } });
   }
   if (RT.FX_TV) {
     RT.tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(RT.FX_TV.w, RT.FX_TV.h).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tvTex }));
@@ -103,7 +103,7 @@ function skyWeather(open, [x0, x1, za, zb], top) {
     tvLight.position.set(RT.FX_TV.center[0] - 1.6, RT.FX_TV.center[1] - 0.3, RT.FX_TV.center[2]); RT.FX_TV.group.add(tvLight);
     const grp = new THREE.Group(); RT.FX_TV.group.add(grp); RT.FX_TV.group.remove(RT.FX_TV.box); grp.add(RT.FX_TV.box); RT.FX_TV.group.remove(RT.tvScreen); grp.add(RT.tvScreen);
     act(grp, { kind: 'tv', ch: 0, label: d => d.ch === 0 ? 'Turn on the TV' : d.ch === TV_CH.length - 1 ? 'Turn off the TV' : 'Next channel', run: d => {
-      d.ch = (d.ch + 1) % TV_CH.length; d.on = d.ch > 0; RT.tvScreen.visible = d.on; tvLight.intensity = d.on ? 2.6 : 0; if (d.on) { drawTV(d.ch, 0); toast(TV_CH[d.ch]); } } });
+      d.ch = (d.ch + 1) % TV_CH.length; d.on = d.ch > 0; RT.tvScreen.visible = d.on; tvLight.visible = d.on; tvLight.intensity = d.on ? 2.6 : 0; if (d.on) { drawTV(d.ch, 0); toast(TV_CH[d.ch]); } } });
   }
   for (const S of FX_SHOWERS) {
     const n = 320, [hx, hy, hz] = S.head;
@@ -275,6 +275,7 @@ export function interactStep(dt) {
     if (!w.isDrawer) anyShadowTween = true;
     if (k >= 1) {
       TWEENS.splice(i, 1);
+      if (w.onDone) w.onDone();
       if (!w.isDrawer) tweenFinishedShadow = true;
     }
   }

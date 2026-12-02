@@ -280,12 +280,18 @@ export const ribMat = new THREE.MeshStandardMaterial({ color: 0xe8e1d4, roughnes
 function exteriorLightsOnly(m) {
   if (!m || m.__extLights) return;
   m.__extLights = true; m.userData.extLights = true;
-  const ptLimit = LITE ? String(6) : 'NUM_POINT_LIGHT_SHADOWS';
   m.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>',
-      THREE.ShaderChunk.lights_fragment_begin
-        .replace('for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ )', `for ( int i = 0; i < ${ptLimit}; i ++ )`)
-        .replace('for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ )', 'for ( int i = 0; i < NUM_SPOT_LIGHT_SHADOWS; i ++ )'));
+    let chunk = THREE.ShaderChunk.lights_fragment_begin
+      .replace('for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ )', 'for ( int i = 0; i < 0; i ++ )');
+    if (LITE) {
+      chunk = chunk.replace(
+        /(for \( int i = 0; i < NUM_SPOT_LIGHTS; i \+\+ \) \{)([\s\S]*?)(\n\t\})/,
+        '$1\n\t\t#if ( UNROLLED_LOOP_INDEX < 6 )$2\n\t\t#endif$3'
+      );
+    } else {
+      chunk = chunk.replace('for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ )', 'for ( int i = 0; i < NUM_SPOT_LIGHT_SHADOWS; i ++ )');
+    }
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', chunk);
   };
   m.customProgramCacheKey = () => 'extLights';
   m.needsUpdate = true;

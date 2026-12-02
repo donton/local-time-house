@@ -58,7 +58,7 @@ const clearMat = new THREE.MeshStandardMaterial({ color: SEASONS.fall.clearing, 
 const driveMat = new THREE.MeshStandardMaterial({ color: 0x8f8270, roughness: 0.96, side: THREE.DoubleSide });
 exteriorLightsOnly(groundMat); exteriorLightsOnly(clearMat); exteriorLightsOnly(driveMat);
 {
-  const g = new THREE.PlaneGeometry(1400, 1400, 96, 96); g.rotateX(-Math.PI / 2); g.translate(CX, 0, CZ);
+  const g = new THREE.PlaneGeometry(1400, 1400, 64, 64); g.rotateX(-Math.PI / 2); g.translate(CX, 0, CZ);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)) - 0.14);
   g.computeVertexNormals();
@@ -194,9 +194,12 @@ const PLANTS = (() => {
   }
   const grassGeo = mergeGeometries(blades, false);
   const mGrass = inst(grassGeo, grassMat, LITE ? grass.filter((_, i) => i % 2 === 0) : grass, (o, [x, z, k]) => { o.position.set(x, y0, z); o.rotation.set(0, rnd() * 6.28, (rnd() - 0.5) * 0.12); o.scale.set(k, k * (0.8 + rnd() * 0.45), k); });
+  mGrass.castShadow = false;
   const mFerns = inst(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), fernMat, ferns, (o, [x, z, k]) => { o.position.set(x, y0, z); o.rotation.set(0, rnd() * 3, 0); o.scale.set(1.25 * k, 0.75 * k, 1.25 * k); });
+  mFerns.castShadow = false;
   const mShrubs = inst(new THREE.IcosahedronGeometry(1, 1).translate(0, 0.75, 0), shrubMat, shrubs, (o, [x, z, k]) => { o.position.set(x, y0, z); o.rotation.set(0, rnd() * 3, 0); o.scale.set(k, k * 0.85, k); });
   const mStones = inst(new THREE.BoxGeometry(2.6, 0.16, 1.25).translate(0, 0.05, 0), stoneMat, stones, (o, [x, z, a]) => { o.position.set(x, y0, z); o.rotation.set(0, a, 0); o.scale.set(0.92 + rnd() * 0.16, 1, 0.9 + rnd() * 0.2); });   // ~2'-7" × 1'-3" pavers
+  mStones.castShadow = false;
   const mBoulders = inst(new THREE.DodecahedronGeometry(1, 0), stoneMat, boulders, (o, [x, z, k]) => { o.position.set(x, y0 + 0.25 * k, z); o.rotation.set(rnd(), rnd() * 3, rnd() * 0.3); o.scale.set(1.5 * k, 0.8 * k, 1.2 * k); });
   return { grassMat, fernMat, shrubMat, grassGeo, meshes: [mGrass, mFerns, mShrubs, mStones], boulders: mBoulders };
 })();
@@ -206,24 +209,35 @@ const PATH_BOLLARDS = [
   [61.5, 41.5], [73.5, 40.5],   // parking spot & EV charger
   [-5.0, 42.5], [-23.5, 45.5],  // patio perimeter (clear of table & firepit)
 ];
-{
-  const postG = new THREE.CylinderGeometry(0.14, 0.14, 1.52, 12).translate(0, 0.76, 0);
-  const lensG = new THREE.CylinderGeometry(0.125, 0.125, 0.22, 12).translate(0, 1.63, 0);
-  const capG = new THREE.CylinderGeometry(0.16, 0.15, 0.12, 12).translate(0, 1.80, 0);
-  for (const [bx, bz] of PATH_BOLLARDS) {
+const BOLLARD_HALOS = (() => {
+  const postG = new THREE.CylinderGeometry(0.14, 0.14, 1.52, 10).translate(0, 0.76, 0);
+  const lensG = new THREE.CylinderGeometry(0.125, 0.125, 0.22, 10).translate(0, 1.63, 0);
+  const capG = new THREE.CylinderGeometry(0.16, 0.15, 0.12, 10).translate(0, 1.80, 0);
+  const bodyGeo = mergeGeometries([postG, capG], false);
+  postG.dispose(); capG.dispose();
+  const bodyInst = new THREE.InstancedMesh(bodyGeo, M('frame'), PATH_BOLLARDS.length);
+  const lensInst = new THREE.InstancedMesh(lensG, lampMat, PATH_BOLLARDS.length);
+  bodyInst.castShadow = true; bodyInst.receiveShadow = true;
+  // Soft radial warm pool on the ground around each bollard (visible on exterior terrain without adding 6 SpotLights to every interior PBR shader)
+  const hc = document.createElement('canvas'); hc.width = hc.height = 64;
+  const hg = hc.getContext('2d'), gr = hg.createRadialGradient(32, 32, 2, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,207,150,0.42)'); gr.addColorStop(0.45, 'rgba(255,190,120,0.16)'); gr.addColorStop(1, 'rgba(255,180,100,0)');
+  hg.fillStyle = gr; hg.fillRect(0, 0, 64, 64);
+  const haloMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+  const haloInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(8.5, 8.5).rotateX(-Math.PI / 2), haloMat, PATH_BOLLARDS.length);
+  haloInst.visible = false;
+  const o = new THREE.Object3D();
+  PATH_BOLLARDS.forEach(([bx, bz], i) => {
     const by = terrainY(bx, bz);
-    const gB = new THREE.Group(); gB.position.set(bx, by, bz);
-    const post = new THREE.Mesh(postG, M('frame')); post.castShadow = true; post.receiveShadow = true;
-    const lens = new THREE.Mesh(lensG, lampMat);
-    const cap = new THREE.Mesh(capG, M('frame')); cap.castShadow = true;
-    gB.add(post, lens, cap); LAND.add(gB);
-    const L = new THREE.SpotLight(0xffcf96, 0, 26, 1.38, 0.95, 1.1);
-    L.position.set(bx, by + 1.72, bz); L.target.position.set(bx, by, bz); L.userData.ext = true;
-    L.castShadow = false;
-    LAND.add(L, L.target);
-    nightRig.push({ L, cd: 4.5 });
-  }
-}
+    o.position.set(bx, by, bz); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix();
+    bodyInst.setMatrixAt(i, o.matrix);
+    lensInst.setMatrixAt(i, o.matrix);
+    o.position.set(bx, by + 0.08, bz); o.updateMatrix();
+    haloInst.setMatrixAt(i, o.matrix);
+  });
+  LAND.add(bodyInst, lensInst, haloInst);
+  return haloInst;
+})();
 
 /* White sedan (Model 3 proportions: 15'-5" × 6'-1" × 4'-9"), backed into the parking spot and plugged into a
    wall-box charger on a bright orange post. Click the car to flash the headlights. */
@@ -271,10 +285,10 @@ const CAR = (() => {
   const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.055, 8, false), boxM); cable.castShadow = true; LAND.add(cable);
   const plug = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.4), boxM); plug.position.copy(b); plug.rotation.y = car.rotation.y; LAND.add(plug);
   const beams = [];
-  for (const x of [1, -1]) { const sl = new THREE.SpotLight(0xf2f6ff, 0, 60, 0.45, 0.6, 1.2); sl.position.set(x * 2.2, 2.4, 7.6); sl.target.position.set(x * 2.2, 0, 30); sl.visible = true; car.add(sl, sl.target); beams.push(sl); }
+  for (const x of [1, -1]) { const sl = new THREE.SpotLight(0xf2f6ff, 0, 60, 0.45, 0.6, 1.2); sl.position.set(x * 2.2, 2.4, 7.6); sl.target.position.set(x * 2.2, 0, 30); sl.visible = false; car.add(sl, sl.target); beams.push(sl); }
   act(car, { kind: 'car', label: d => d.on ? 'Headlights off' : 'Flash the headlights', run: d => {
-    lamp.emissiveIntensity = d.on ? 2.5 : 0; tail.emissiveIntensity = d.on ? 1.2 : 0.15; beams.forEach(sl => { sl.visible = true; sl.intensity = d.on ? 40 : 0; }); } });
+    lamp.emissiveIntensity = d.on ? 2.5 : 0; tail.emissiveIntensity = d.on ? 1.2 : 0.15; beams.forEach(sl => { sl.visible = d.on; sl.intensity = d.on ? 40 : 0; }); } });
   return { car, post, paint, plug, cable, beams, lamp, chargerMeshes: [pole, cap, wb] };
 })();
 
-export { LAND, SEASONS, CX, CZ, DRIVE, PATIO_AT, nearDrive, terrainY, groundMat, clearMat, TREES, decid, pines, trunkGeo, canopyGeo, coneGeo, trunks, canopies, twigs, cones, mtx, q, sc, ps, snowParts, fogColor, PLANTS, PATH_BOLLARDS, CAR };
+export { LAND, SEASONS, CX, CZ, DRIVE, PATIO_AT, nearDrive, terrainY, groundMat, clearMat, TREES, decid, pines, trunkGeo, canopyGeo, coneGeo, trunks, canopies, twigs, cones, mtx, q, sc, ps, snowParts, fogColor, PLANTS, PATH_BOLLARDS, BOLLARD_HALOS, CAR };

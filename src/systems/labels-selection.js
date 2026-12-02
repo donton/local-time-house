@@ -1,6 +1,7 @@
 // CSS2D room labels, room selection highlight, #info finish card, and floor hit-testing.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { FT, LV } from '../config/constants.js';
 import { ROOMS, roomById, dimsOf, dimText } from '../config/rooms.js';
 import { RT, MODES, WALK, TOUR, isShown, wake } from '../core/state.js';
 import { C } from '../core/materials.js';
@@ -64,6 +65,21 @@ export function bindRoomClickSelection(pickActFn, useActFn) {
   _useActFn = useActFn;
 }
 
+function roomAtHit(h) {
+  if (h.object.userData.room) return h.object.userData.room;
+  const px = (h.point.x - root.position.x) / FT, pz = (h.point.z - root.position.z) / FT;
+  let inLoft = false;
+  for (let p = h.object; p; p = p.parent) if (p === G.loft) { inLoft = true; break; }
+  const fl = inLoft ? 'loft' : 'ground';
+  for (const r of ROOMS) {
+    if (r.floor !== fl) continue;
+    for (const [x0, x1, z0, z1] of r.rects) {
+      if (px >= x0 - 0.5 && px <= x1 + 0.5 && pz >= z0 - 0.5 && pz <= z1 + 0.5) return r.id;
+    }
+  }
+  return null;
+}
+
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
@@ -80,8 +96,12 @@ renderer.domElement.addEventListener('pointerup', e => {
   }
   const hits = ray.intersectObjects([G.ground, G.loft, G.mainRoof, G.wingRoof, G.site], true)
     .filter(h => h.object.visible && isShown(h.object) && h.object.material?.name !== 'glass');
-  const hit = hits.find(h => h.object.userData.room);
-  select(hit && hits[0].distance > hit.distance - 2.5 ? hit.object.userData.room : null);
+  let hitRoom = null, hitDist = Infinity;
+  for (const h of hits) {
+    const rid = roomAtHit(h);
+    if (rid) { hitRoom = rid; hitDist = h.distance; break; }
+  }
+  select(hitRoom && hits[0].distance > hitDist - 2.5 ? hitRoom : null);
 });
 
 export { labels, hiMat, hiGroup, select };

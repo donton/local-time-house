@@ -275,7 +275,8 @@ function tlApplyEnv(dt, immediate) {
   // keep L.visible = true throughout timeline so Three.js never recompiles shaders mid-animation!
   const extK = Math.min(1, Math.max(0, (TL.sunCur - 16.0) / 2.0));
   const intK = occ * Math.max(0.55, extK);
-  for (const { L, cd } of nightRig) {
+  for (const { L, cd, mode } of nightRig) {
+    if (mode === 'track') { L.visible = false; L.intensity = 0; continue; }
     const k = L.userData.ext ? extK : intK;
     L.visible = true;
     L.intensity = k > 0.01 ? cd * NIGHTSET.dim * k : 0;
@@ -720,8 +721,12 @@ function exitTimeline() {
   CAR.car.position.set(pt.x, pt.y, pt.z); CAR.car.rotation.y = pt.h;
   setCarColor(TL.saved ? TL.saved.carColor : 0xF3F3F1);
   CAR.plug.visible = true; CAR.cable.visible = true;
-  CAR.beams.forEach(sl => { sl.visible = true; sl.intensity = 0; }); CAR.lamp.emissiveIntensity = 0;
+  CAR.beams.forEach(sl => { sl.visible = false; sl.intensity = 0; }); CAR.lamp.emissiveIntensity = 0;
+  if (TL.glow) { TL.glow.visible = false; TL.glow.intensity = 0; }
   if (TL.saved) {
+    fireLight.visible = !!TL.saved.fire;
+    tvLight.visible = TL.saved.tv > 0;
+    if (GRILL.light) GRILL.light.visible = !!TL.saved.grill;
     Object.assign(state, TL.saved.state);
     RT.seasonOn = null; RT.nightOn = !state.night; MODES.applyState();
     controls.enabled = true;

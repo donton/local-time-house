@@ -22,7 +22,7 @@ sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 85 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 scene.add(sun, sun.target);
-const fill = new THREE.DirectionalLight(0xe8eef5, 0); fill.position.set(14, 10, -12); scene.add(fill);   // off: it cast no shadows
+const fill = new THREE.DirectionalLight(0xe8eef5, 0); fill.position.set(14, 10, -12); fill.visible = false; scene.add(fill);   // off: it cast no shadows
 
 /* Lighting — fixtures placed from the reflected ceiling plans A103.1 (ground) and A103.2 (loft).
    Legend: L1 4" LED deep recessed · L2 4" LED canless recessed, vaulted ceiling · L3 LED tape · L4 5" LED semi-flush ·
@@ -296,27 +296,19 @@ function fixtures() {
 // Recessed downlight zones (SpotLights aimed straight down from the actual ceilings — zero upward spill onto ceilings)
 const RECESS_SPOTS = [
   // [group, x, y, z, targetY, candela, angle, dist]
-  ['ground', 19.2, 7.95, 14.0, 0, 16, 0.72, 5.0],                                                   // entry + stair hall
-  ['ground', 9.5, 8.78, 19.81, 0, 14, 0.72, 5.2],                                                   // sunken living north pair
-  ['ground', 9.5, 8.78, 24.06, 0, 14, 0.72, 5.2],                                                   // sunken living south pair
-  ['ground', 28.75, 7.95, 2.6, 0, 12, 0.70, 4.5],                                                   // guest bed north cans (over bed)
-  ['ground', 28.75, 7.95, 8.8, 0, 12, 0.70, 4.5],                                                   // guest bed south cans (in front of closet)
-  ['ground', 34.75, 7.95, 2.3, 0, 11, 0.68, 4.0],                                                   // guest bath west shower can
-  ['ground', 37.4, 7.95, 2.3, 0, 11, 0.68, 4.0],                                                    // guest bath east shower can
-  ['ground', 35.0, 7.95, 5.9, 0, 16, 0.72, 4.0],                                                    // guest bath mid can
-  ['ground', 35.0, 7.95, 9.6, 0, 16, 0.72, 4.0],                                                    // guest bath south can (vanity)
-  ['ground', 26.4, 7.95, 15.0, 0, 10, 0.72, 3.8],                                                   // corridor west can
-  ['ground', 30.8, 7.95, 15.0, 0, 10, 0.72, 3.8],                                                   // corridor mid can
-  ['ground', 35.0, 7.95, 15.0, 0, 10, 0.72, 3.8],                                                   // corridor east can
-  ['ground', 43.5, 7.95, 4.5, 0, 12, 0.72, 4.8],                                                    // east office north cans
-  ['ground', 43.5, 7.95, 12.5, 0, 12, 0.72, 4.8],                                                   // east office south cans
-  ['loft', 28.0, LV.LOFT_CEIL - 0.05, 11.25, LV.LOFT, 14, 0.78, 5.5],                               // loft primary bed west cans
-  ['loft', 37.0, LV.LOFT_CEIL - 0.05, 11.25, LV.LOFT, 14, 0.78, 5.5],                               // loft primary bed east cans
-  ['loft', 35.5, roofUnder(3.8) - 0.05, 3.8, LV.LOFT, 14, 0.72, 4.5],                                // loft walk-in closet & laundry
-  ['loft', 44.47, 21.25, 7.22, LV.LOFT, 18, 0.78, 6.2],                                              // upstairs bath north can (vanity)
-  ['loft', 44.47, 21.25, 9.86, LV.LOFT, 18, 0.78, 6.2],                                              // upstairs bath mid can
-  ['loft', 43.1, 18.52, 12.58, LV.LOFT, 13, 0.74, 5.8],                                             // upstairs bath west shower can
-  ['loft', 45.85, 18.52, 12.58, LV.LOFT, 13, 0.74, 5.8],                                            // upstairs bath east shower can
+  ['ground', 19.2, 7.95, 14.0, 0, 18, 0.78, 5.5],                                                   // entry + stair hall
+  ['ground', 9.5, 8.78, 21.9, 0, 22, 1.00, 7.2],                                                    // sunken living (4 ceiling cans)
+  ['ground', 28.75, 7.95, 5.7, 0, 20, 1.00, 7.0],                                                   // guest bed (north + south cans)
+  ['ground', 34.75, 7.95, 2.3, 0, 12, 0.68, 4.0],                                                   // guest bath west shower can
+  ['ground', 37.4, 7.95, 2.3, 0, 12, 0.68, 4.0],                                                    // guest bath east shower can
+  ['ground', 35.0, 7.95, 7.6, 0, 22, 0.92, 5.5],                                                    // guest bath mid + vanity cans
+  ['ground', 30.8, 7.95, 15.0, 0, 16, 1.05, 7.5],                                                   // corridor (3 cans)
+  ['ground', 43.5, 7.95, 8.5, 0, 20, 1.00, 7.2],                                                    // east office (north + south cans)
+  ['loft', 32.5, LV.LOFT_CEIL - 0.05, 11.25, LV.LOFT, 22, 1.05, 7.8],                               // loft primary bed (4 cans)
+  ['loft', 35.5, roofUnder(3.8) - 0.05, 3.8, LV.LOFT, 15, 0.78, 5.0],                               // loft walk-in closet & laundry
+  ['loft', 44.47, 21.25, 8.5, LV.LOFT, 24, 0.92, 6.8],                                              // upstairs bath vanity + mid cans
+  ['loft', 43.1, 18.52, 12.58, LV.LOFT, 14, 0.74, 5.8],                                             // upstairs bath west shower can
+  ['loft', 45.85, 18.52, 12.58, LV.LOFT, 14, 0.74, 5.8],                                            // upstairs bath east shower can
 ];
 // Aimed track spotlights from the U-shaped suspended rail (each head illuminates its counter/cabinet zone)
 const TRACK_Y = RCP.ground.T1.y - 0.065 - 0.21;
@@ -335,66 +327,66 @@ const GIMBAL_SPOTS = RCP.ground.D6.map(({ pos: [x, z], target: [tx, ty, tz] }) =
   angle: Math.PI / 8,
   dist: 26,
 }));
-// Soft indirect bounce + dining paper lantern (kept subtle so mid-room points don't create fake wall/door hotspots)
+// Key local fixture PointLights (dining lantern, under-cabinet LED tape, vanity sconces/orb, desk lamp)
 const NIGHT_LIGHTS = [
   // [group, x, y, z, candela, dist]
-  ['ground', DINING_CENTER[0], 6.25, DINING_CENTER[1], 5.5, 5.5],                                   // dining paper lantern (24" globe) + kitchen bounce
-  ['ground', 4.5, 5.15, 1.45, 1.1, 3.2],                                                            // L3 under-cabinet LED tape (west)
-  ['ground', 8.2, 5.15, 1.45, 1.1, 3.2],                                                            // L3 under-cabinet LED tape (range/east)
-  ['ground', 7.2, 11.2, 5.5, 2.2, 8.5],                                                             // kitchen vaulted ceiling indirect bounce (stays west of stair wall)
-  ['ground', 19.2, 4.6, 13.0, 1.6, 4.5],                                                            // entry + stair hall bounce
-  ['ground', 9.5, 4.5, 21.5, 2.0, 5.5],                                                             // sunken living bounce
-  ['ground', 29.0, 4.5, 6.5, 1.5, 4.8],                                                             // guest bed bounce
-  ['ground', 35.8, 4.5, 6.5, 1.3, 2.6],                                                             // guest bath bounce
-  ['ground', 37.8, 5.8, 7.15, 2.4, 2.8],                                                            // guest bath hanging orb (left of mirror)
-  ['ground', 43.5, 4.5, 8.5, 1.5, 4.5],                                                             // east office bounce
-  ['ground', 46.25, 3.2, 12.65, 1.3, 3.8],                                                          // east office conical desk lamp
-  ['loft', 33.0, LV.LOFT + 4.2, 11.2, 1.8, 5.2],                                                    // loft bounce
-  ['loft', 44.5, LV.LOFT + 5.2, 9.2, 2.2, 5.5],                                                     // upstairs bath bounce
-  ['loft', 46.8, LV.LOFT + 5.78, 7.19, 3.0, 4.2],                                                   // upstairs bath vanity sconces
+  ['ground', DINING_CENTER[0], 6.25, DINING_CENTER[1], 6.2, 6.5],                                   // dining paper lantern (24" globe) + kitchen bounce
+  ['ground', 6.4, 5.15, 1.45, 1.6, 4.5],                                                            // L3 under-cabinet LED tape
+  ['ground', 37.8, 5.8, 7.15, 2.6, 3.2],                                                            // guest bath hanging orb (left of mirror)
+  ['ground', 46.25, 3.2, 12.65, 1.6, 4.0],                                                          // east office conical desk lamp
+  ['loft', 46.8, LV.LOFT + 5.78, 7.19, 3.4, 4.8],                                                   // upstairs bath vanity sconces
 ];
 const loftLights = new THREE.Group();
 loftLights.name = 'loftLights';
 root.add(loftLights);
 RT.loftLights = loftLights;
 
+// Exterior sconces (D5) added FIRST in G.ground so indices 0..5 on mobile LITE mode match exteriorLightsOnly.
+// Downward SpotLights match the cone downlight optics and use 1 shadow pass each (256²) instead of 6-face 512² cube maps (24× fewer shadow pixels).
+for (const [axis, x, z, y, n] of RCP.ground.D5) {
+  const sx = x + (axis === 'x' ? n * 0.5 : 0), sz = z + (axis === 'z' ? n * 0.5 : 0);
+  const L = new THREE.SpotLight(0xffc98a, 0, 12, Math.PI * 0.44, 0.7, 1.8);
+  L.visible = false; L.userData.ext = true;
+  L.position.set(sx, y - 0.15, sz);
+  L.target.position.set(sx, y - 6.5, sz);
+  if (!LITE) {
+    L.castShadow = true; L.shadow.autoUpdate = false; L.shadow.needsUpdate = true;
+    L.shadow.mapSize.set(256, 256); L.shadow.bias = -0.002; L.shadow.normalBias = 0.02;
+    L.shadow.camera.near = 0.1; L.shadow.camera.far = 12;
+  }
+  G.ground.add(L, L.target);
+  nightRig.push({ L, cd: 8.5 });
+}
 for (const [grp, x, y, z, ty, cd, ang, dist] of RECESS_SPOTS) {
   const L = new THREE.SpotLight(0xffcf96, 0, dist, ang, 0.85, 1.6);
-  L.visible = true; L.position.set(x, y, z); L.target.position.set(x, ty, z);
+  L.visible = false; L.position.set(x, y, z); L.target.position.set(x, ty, z);
   (grp === 'loft' ? loftLights : G[grp]).add(L, L.target);
   nightRig.push({ L, cd, floor: grp });
 }
 for (const { pos: [x, y, z], target: [tx, ty, tz], cd, angle, dist } of TRACK_SPOTS) {
   const L = new THREE.SpotLight(0xffd2a1, 0, dist, angle, 0.80, 1.5);
-  L.visible = true; L.position.set(x, y, z); L.target.position.set(tx, ty, tz);
+  L.visible = false; L.position.set(x, y, z); L.target.position.set(tx, ty, tz);
   G.ground.add(L, L.target);
   nightRig.push({ L, cd, mode: 'track', floor: 'ground' });
 }
 for (const { pos: [x, y, z], target: [tx, ty, tz], cd, angle, dist } of GIMBAL_SPOTS) {
   const L = new THREE.SpotLight(0xffd9b3, 0, dist, angle, 0.72, 1.5);             // 3000 K, 45° beam
-  L.visible = true; L.position.set(x, y, z); L.target.position.set(tx, ty, tz);
+  L.visible = false; L.position.set(x, y, z); L.target.position.set(tx, ty, tz);
   if (x > 10 && !LITE) {
     L.castShadow = true; L.shadow.autoUpdate = false; L.shadow.needsUpdate = true;
-    L.shadow.mapSize.set(512, 512); L.shadow.bias = -0.001; L.shadow.normalBias = 0.02;
+    L.shadow.mapSize.set(256, 256); L.shadow.bias = -0.001; L.shadow.normalBias = 0.02;
     L.shadow.camera.near = 1; L.shadow.camera.far = dist;
   }
   G.ground.add(L, L.target);
   nightRig.push({ L, cd, mode: 'gimbal', floor: 'ground' });
 }
-for (const [axis, x, z, y, n] of RCP.ground.D5) {                                // exterior sconces light the siding (first in G.ground so indices 0..5 on mobile)
-  const L = new THREE.PointLight(0xffc98a, 0, 6, 2); L.visible = true; L.userData.ext = true;
-  L.position.set(x + (axis === 'x' ? n * 0.5 : 0), y - 0.5, z + (axis === 'z' ? n * 0.5 : 0)); G.ground.add(L);   // just under the cone's mouth
-  L.castShadow = !LITE; L.shadow.autoUpdate = false; L.shadow.needsUpdate = true; L.shadow.mapSize.set(512, 512); L.shadow.bias = -0.002; L.shadow.normalBias = 0.02;   // crisp cone cut-off
-  L.shadow.camera.near = 0.03; L.shadow.camera.far = 6;
-  nightRig.push({ L, cd: 5 });
-}
 for (const [grp, x, y, z, cd, dist] of NIGHT_LIGHTS) {
-  const L = new THREE.PointLight(0xffcf96, 0, dist, 1.8); L.visible = true; L.position.set(x, y, z);
+  const L = new THREE.PointLight(0xffcf96, 0, dist, 1.8); L.visible = false; L.position.set(x, y, z);
   (grp === 'loft' ? loftLights : G[grp]).add(L);
   nightRig.push({ L, cd, floor: grp });
 }
 // Outside surfaces take light only from the exterior sconces. Three.js orders shadow-casting lights first
-// (and on mobile LITE mode, D5 sconces are the first 6 PointLights in G.ground), so these materials loop
+// (and on mobile LITE mode, D5 sconces are the first 6 SpotLights in G.ground), so these materials loop
 // over just those lights; unshadowed interior PointLights and SpotLights never shine through walls/floors.
 
 for (const n of ['siding', 'sidingWood', 'skirt', 'foundation', 'roof', 'membrane', 'soffit', 'snow', 'concrete', 'deck', 'gravel', 'frame', 'steel', 'ground']) exteriorLightsOnly(MATS[n]);
@@ -416,7 +408,10 @@ function setKitchenLightMode(mode) {
   for (const item of nightRig) {
     if (!item.mode) continue;
     const active = item.mode === KITCHEN_LIGHT.mode;
-    item.L.intensity = (lit && active) ? item.cd * NIGHTSET.dim : 0;
+    const on = lit && active;
+    item.L.visible = on;
+    item.L.intensity = on ? item.cd * NIGHTSET.dim : 0;
+    if (on && item.L.castShadow) item.L.shadow.needsUpdate = true;
   }
   markShadows();
   wake();
@@ -430,6 +425,7 @@ function applyNight(on, { preserveLightsOut = false } = {}) {
   if (on) sun.position.set(-9, 22, 14);
   sun.intensity = on ? NIGHTSET.sun : DAY.sun; sun.color.set(on ? NIGHTSET.sunColor : 0xfff3e2);
   fill.intensity = on ? NIGHTSET.fill : DAY.fill;
+  fill.visible = fill.intensity > 0;
   renderer.toneMappingExposure = on ? NIGHTSET.exposure : DAY.exposure;
   setEnvNight(on ? 1 : 0);
   if (!on || !preserveLightsOut) LIGHTS_OUT.off = false;
@@ -437,8 +433,10 @@ function applyNight(on, { preserveLightsOut = false } = {}) {
   const showL = state.floors !== 'ground';
   for (const item of nightRig) {
     const active = (!item.mode || item.mode === KITCHEN_LIGHT.mode) && (item.floor !== 'loft' || showL);
-    item.L.intensity = (lit && active) ? item.cd * NIGHTSET.dim : 0;
-    if (lit && active && item.L.castShadow) item.L.shadow.needsUpdate = true;
+    const lOn = lit && active;
+    item.L.visible = lOn;
+    item.L.intensity = lOn ? item.cd * NIGHTSET.dim : 0;
+    if (lOn && item.L.castShadow) item.L.shadow.needsUpdate = true;
   }
   lampMat.emissiveIntensity = lit ? 2.6 : 0;
   paperMat.emissiveIntensity = lit ? 1.1 : 0;
@@ -514,6 +512,7 @@ export function lightsOut() {
   const goingOff = !LIGHTS_OUT.off;
   const showL = state.floors !== 'ground';
   const activeRig = nightRig.filter(item => (!item.mode || item.mode === KITCHEN_LIGHT.mode) && (item.floor !== 'loft' || showL));
+  if (!goingOff) for (const { L } of activeRig) L.visible = true;
   const order = goingOff ? activeRig : activeRig.slice().reverse();
   LIGHTS_OUT.seq = { order, idx: 0, t: 0.26, goingOff };
   wake();
@@ -531,6 +530,7 @@ export function lightsOutStep(dt) {
   }
   if (seq.idx >= seq.order.length) {
     const goingOff = seq.goingOff;
+    if (goingOff) for (const { L } of seq.order) L.visible = false;
     lampMat.emissiveIntensity = goingOff ? 0 : 2.6;
     paperMat.emissiveIntensity = goingOff ? 0 : 1.1;
     creamMat.emissiveIntensity = goingOff ? 0 : 1.4;

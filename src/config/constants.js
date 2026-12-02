@@ -46,5 +46,5 @@ export const LITE = MQ_PHONE.matches;
 export const FOV = { orbit: 32, inside: 65 };
 export const HOME = { pos: new THREE.Vector3(74 * FT, 28 * FT, 62 * FT), target: new THREE.Vector3(0, 1.5, 1.5) };
 export const DAY = { hemi: 0.85, sun: 2.5, fill: 0, exposure: 1.05 };
-export const NIGHTSET = { bg: 0x1c2536, hemi: 0.22, hemiSky: 0x8296ba, sun: 0.35, sunColor: 0xbfd2f5, fill: 0, exposure: 1.05, dim: 0.72 };
+export const NIGHTSET = { bg: 0x1c2536, hemi: 0.28, hemiSky: 0x8296ba, sun: 0.35, sunColor: 0xbfd2f5, fill: 0, exposure: 1.05, dim: 0.72 };
 export const DAY_SKY = { winter: 0xcfdbe8, spring: 0xc8ddf0, summer: 0xb8d4ee, fall: 0xcedbe6 };

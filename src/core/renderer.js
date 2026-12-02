@@ -71,7 +71,9 @@ const clock = new THREE.Clock();
 const GOV = { last: performance.now(), ema: 33, n: 0, pr: renderer.getPixelRatio(), max: renderer.getPixelRatio() }, FRAME_MS = 1000 / 30;
 function governor(drew) {                                  // trade resolution for smoothness when frames take too long
   if (!drew) return;
-  const now = performance.now(), d = Math.min(150, now - GOV.last); GOV.last = now; GOV.ema = GOV.ema * 0.94 + d * 0.06;
+  const now = performance.now(), raw = now - GOV.last; GOV.last = now;
+  if (raw > 250) return;                                   // ignore idle-sleep wakeups so pausing never degrades resolution
+  const d = Math.min(150, raw); GOV.ema = GOV.ema * 0.94 + d * 0.06;
   if (++GOV.n % 45) return;
   let pr = GOV.pr;
   if (GOV.ema > 46) pr = Math.max(LITE ? 0.7 : 0.9, pr - 0.15); else if (GOV.ema < 38) pr = Math.min(GOV.max, pr + 0.1);
