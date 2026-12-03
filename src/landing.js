@@ -80,7 +80,11 @@ if (signupForm && signupEmail && signupStatus) {
       if (endpoint) {
         const res = await fetch(endpoint, {
           method: 'POST',
-          body: new URLSearchParams({ email }).toString(),
+          body: new URLSearchParams({
+            email,
+            source: 'localtimehouse.com',
+            userGroup: 'Website',
+          }).toString(),
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         });
         const data = await res.json().catch(() => null);
@@ -89,7 +93,23 @@ if (signupForm && signupEmail && signupStatus) {
         }
       }
       signupForm.hidden = true;
-      signupStatus.textContent = "You're in.";
+      signupStatus.replaceChildren(document.createTextNode("You're in."));
+      const resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'signup-reset';
+      resetBtn.textContent = 'Add another';
+      resetBtn.addEventListener('click', () => {
+        signupEmail.value = '';
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '→';
+        }
+        signupStatus.hidden = true;
+        signupStatus.replaceChildren();
+        signupForm.hidden = false;
+        signupEmail.focus();
+      });
+      signupStatus.appendChild(resetBtn);
       signupStatus.hidden = false;
     } catch {
       if (btn) {
