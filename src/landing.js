@@ -105,7 +105,8 @@ if (signupForm && signupEmail && signupStatus) {
       const resetBtn = document.createElement('button');
       resetBtn.type = 'button';
       resetBtn.className = 'signup-reset';
-      resetBtn.textContent = 'Add another';
+      resetBtn.setAttribute('aria-label', 'Add another email');
+      resetBtn.textContent = '×';
       resetBtn.addEventListener('click', () => {
         signupEmail.value = '';
         signupEmail.removeAttribute('aria-invalid');

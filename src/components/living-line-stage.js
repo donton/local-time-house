@@ -92,6 +92,24 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
     return { type: 'box', faces, tier, item, mood, tag };
   }
 
+  function makeRotBox([cx, cz], [hx, hz], [y0, y1], ang, tier = 'line', item = null, mood = null, tag = null) {
+    const c = Math.cos(ang), sn = Math.sin(ang);
+    const pt = (lx, y, lz) => [cx + lx * c - lz * sn, y, cz + lx * sn + lz * c];
+    const p00 = y => pt(-hx, y, -hz);
+    const p10 = y => pt(hx, y, -hz);
+    const p11 = y => pt(hx, y, hz);
+    const p01 = y => pt(-hx, y, hz);
+    const faces = [
+      { n: [c, 0, sn], pts: [p10(y0), p10(y1), p11(y1), p11(y0)] },
+      { n: [-c, 0, -sn], pts: [p01(y0), p01(y1), p00(y1), p00(y0)] },
+      { n: [0, 1, 0], pts: [p00(y1), p01(y1), p11(y1), p10(y1)] },
+      { n: [0, -1, 0], pts: [p01(y0), p00(y0), p10(y0), p11(y0)] },
+      { n: [-sn, 0, c], pts: [p01(y0), p11(y0), p11(y1), p01(y1)] },
+      { n: [sn, 0, -c], pts: [p10(y0), p00(y0), p00(y1), p10(y1)] },
+    ];
+    return { type: 'box', faces, tier, item, mood, tag };
+  }
+
   function makeCyl([cx, cz], [y0, y1], r, segs = 28, tier = 'line', item = null, mood = null, tag = null) {
     const top = [], bot = [], faces = [];
     for (let i = 0; i < segs; i++) {
@@ -162,7 +180,7 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
     makeCyl([8.2 - 0.304, 22.0 - 0.304], [s + 0.03, s + 1.09], 0.31, 16, 'thin', null, null, 'leg'),
     makeCyl([8.2 + 0.304, 22.0 - 0.304], [s + 0.03, s + 1.09], 0.31, 16, 'thin', null, null, 'leg'),
     makeCyl([8.2, 22.0], [s + 1.25 - 0.16, s + 1.25], 1.375, 32, 'line', null, null, 'tabletop'),
-    makeBox([8.32, 9.12], [s + 1.25, s + 1.35], [22.08, 22.68], 'thin', null, null, 'books'),
+    makeRotBox([8.70, 22.36], [0.40, 0.30], [s + 1.25, s + 1.35], 0.36, 'thin', null, null, 'books'),
     makeCyl([7.52, 21.52], [s + 1.25, s + 1.25 + 0.36], 0.16, 16, 'thin', null, null, 'mug'),
   ];
 
