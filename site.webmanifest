@@ -1,0 +1,21 @@
+{
+  "name": "Local Time House",
+  "short_name": "Local Time",
+  "description": "Local Time House in Andes, NY. Designed to sink in. Coming 2027.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F4EC",
+  "theme_color": "#175822",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
