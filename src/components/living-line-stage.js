@@ -858,11 +858,11 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
         [16.395, 3.97, 22.90],
         [16.395, 0.93, 22.90],
       ], 'thin', true, 1.015);
-      // Bouncing literal brand-mark.png on the TV screen (z: 17.54..22.98, y: 0.85..4.05)
+      // Bouncing literal brand-mark.png edge-to-edge inside the inner TV bezel (z: 17.62..22.90, y: 0.93..3.97)
       const tri = (t, span) => span - Math.abs(((t % (2 * span)) + 2 * span) % (2 * span) - span);
       const hz = 0.36, hy = 0.32;
-      const cz = 17.82 + hz + tri(animTime * 0.85 + 1.2, (22.70 - 17.82) - 2 * hz);
-      const cy = 1.10 + hy + tri(animTime * 0.61 + 0.7, (3.80 - 1.10) - 2 * hy);
+      const cz = 17.62 + hz + tri(animTime * 0.85 + 1.2, (22.90 - 17.62) - 2 * hz);
+      const cy = 0.93 + hy + tri(animTime * 0.61 + 0.7, (3.97 - 0.93) - 2 * hy);
       const pTL = proj([16.38, cy + hy, cz - hz]);
       const pTR = proj([16.38, cy + hy, cz + hz]);
       const pBL = proj([16.38, cy - hy, cz - hz]);
