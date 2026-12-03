@@ -28,7 +28,8 @@ import { labels, hiGroup, select } from '../systems/labels-selection.js';
     if (!open) setMore(false);
   }
   set(saved ? saved === 'open' : !window.matchMedia('(max-width: 640px)').matches);
-  panel.querySelector('.titleblock').addEventListener('click', function () {
+  panel.querySelector('.titleblock').addEventListener('click', function (e) {
+    if (e.target.closest('a')) return;
     var open = panel.classList.contains('collapsed');
     set(open);
     try { localStorage.setItem('lth-panel', open ? 'open' : 'closed'); } catch (e) {}

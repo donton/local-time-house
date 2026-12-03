@@ -98,6 +98,9 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-body); 
 #panel.collapsed #panel-body { display: none; }
 #panel.collapsed .titleblock { border-bottom: 0; }
 .titleblock h1 { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-brand); font-weight: 700; font-size: 22px; line-height: 1; letter-spacing: -0.02em; }
+.brand-link { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; transition: opacity 0.15s ease; }
+.brand-link:hover { opacity: 0.78; }
+.brand-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
 .logo { flex: none; width: 26px; height: auto; fill: var(--logo); }
 .brandmark {
   flex: none; width: 21px; height: auto; aspect-ratio: 806 / 724; display: block;
@@ -273,7 +276,7 @@ body.walking #panel, body.timeline #panel, body.building #panel, body.touring #p
 @keyframes spotpulse { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(3); opacity: 0; } }
 body.m #panel, body.m .hint, body.m #act-tip, body.m #act-hint { display: none !important; }
 body.m #mtitle { display: flex; align-items: center; gap: 6px; position: fixed; z-index: 7; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(10px + env(safe-area-inset-top, 0px));
-  height: 36px; box-sizing: border-box; font: 700 20px/1 var(--font-brand); letter-spacing: -0.02em; padding: 0 10px 0 8px; border-radius: 6px; background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--rule); pointer-events: none; }
+  height: 36px; box-sizing: border-box; font: 700 20px/1 var(--font-brand); letter-spacing: -0.02em; padding: 0 10px 0 8px; border-radius: 6px; background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--rule); pointer-events: auto; text-decoration: none; color: inherit; }
 body.m #mtitle .logo, body.m #mtitle .brandmark { width: 19px; height: auto; }
 body.m #mtitle .wordmark { height: 13px; max-width: 116px; }
 body.m #mlive-pill { display: inline-flex; align-items: center; gap: 4px; position: fixed; z-index: 7; right: calc(54px + env(safe-area-inset-right, 0px)); top: calc(10px + env(safe-area-inset-top, 0px));
