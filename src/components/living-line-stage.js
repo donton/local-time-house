@@ -285,7 +285,7 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
 
     const fovDeg = aspect < 1.0 ? 74 : aspect < 1.45 ? 54 : 46;
     const baseF = 1 / Math.tan((fovDeg * Math.PI / 180) / 2);
-    const f = aspect < 1.0 ? Math.min(baseF, 2.05 * aspect) : baseF;
+    const f = aspect < 1.0 ? Math.min(baseF, 2.65 * aspect) : baseF;
     const camPos = getCamPos();
     const forward = norm(sub(target, camPos));
     const right = norm(cross(forward, [0, 1, 0]));
