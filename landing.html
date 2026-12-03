@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-mood="forest">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Local Time House — Andes, NY</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="description" content="Local Time House in Andes, NY. Designed to sink in. Coming 2027.">
+  <meta name="theme-color" content="#175822">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Local Time House — Andes, NY">
+  <meta property="og:description" content="Designed to sink in. Coming 2027.">
+  <meta name="twitter:card" content="summary">
+  <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
+  <link rel="stylesheet" href="styles/landing.css">
+</head>
+<body>
+  <!-- Full-bleed 35mm analog film color bleed + stationary matte paper grain -->
+  <div class="bg-field" aria-hidden="true">
+    <canvas class="film-wash-canvas"></canvas>
+    <svg class="film-grain" width="100%" height="100%">
+      <filter id="paper-grain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.82 0.68" numOctaves="4" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="1.9" intercept="-0.45" />
+          <feFuncG type="linear" slope="1.9" intercept="-0.45" />
+          <feFuncB type="linear" slope="1.9" intercept="-0.45" />
+        </feComponentTransfer>
+      </filter>
+      <rect width="100%" height="100%" filter="url(#paper-grain)" />
+    </svg>
+  </div>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="brand-lockup">
+        <img class="brand-mark tint-ink" src="assets/brand/brand-mark.png" alt="" width="806" height="724">
+        <img class="wordmark-horiz tint-ink" src="assets/brand/wordmark-horizontal.png" alt="Local Time House" width="1024" height="78">
+      </div>
+      <nav class="top-links" aria-label="Links">
+        <a href="./model.html" target="_blank" rel="noopener noreferrer">3D model</a>
+        <a href="https://instagram.com/localtimehouse" target="_blank" rel="noopener noreferrer">Instagram</a>
+      </nav>
+    </header>
+
+    <main class="scene-stage">
+      <div id="room-stage" class="room-stage" aria-label="Interactive 3D architectural line drawing of the sunken living room"></div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="signup-wrap">
+        <form id="signup-form" class="signup-form" data-endpoint="https://app.loops.so/api/newsletter-form/cmx6so3tw01gy0k1t7drdiu3y" novalidate>
+          <label class="sr-only" for="signup-email">Email address</label>
+          <input id="signup-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="Get email updates" required>
+          <button type="submit" aria-label="Join email list">→</button>
+        </form>
+        <p id="signup-status" class="signup-status" role="status" aria-live="polite" hidden></p>
+      </div>
+      <div class="footer-right">
+        <h1 class="stay-line"><span class="nowrap">Designed to sink in.</span> <span class="nowrap">Coming 2027.</span></h1>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./src/landing.js"></script>
+</body>
+</html>
