@@ -162,7 +162,8 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
     makeCyl([8.2 - 0.304, 22.0 - 0.304], [s + 0.03, s + 1.09], 0.31, 16, 'thin', null, null, 'leg'),
     makeCyl([8.2 + 0.304, 22.0 - 0.304], [s + 0.03, s + 1.09], 0.31, 16, 'thin', null, null, 'leg'),
     makeCyl([8.2, 22.0], [s + 1.25 - 0.16, s + 1.25], 1.375, 32, 'line', null, null, 'tabletop'),
-    makeBox([8.2 - 0.45, 8.2 + 0.35], [s + 1.25, s + 1.35], [22.0 - 0.3, 22.0 + 0.3], 'thin', null, null, 'books'),
+    makeBox([8.32, 9.12], [s + 1.25, s + 1.35], [22.08, 22.68], 'thin', null, null, 'books'),
+    makeCyl([7.52, 21.52], [s + 1.25, s + 1.25 + 0.36], 0.16, 16, 'thin', null, null, 'mug'),
   ];
 
   // Exposed 2x10 wood ceiling planks/joists from loft-and-roof.js:372 (y: [8.0, 8.83], z += 1.417)
@@ -820,6 +821,33 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
       const fl1 = 0.22 * Math.sin(animTime * 9.5);
       const fl2 = 0.18 * Math.cos(animTime * 7.2);
       pushPolyEdges([[11.75, 0.35, 24.94], [11.95, 1.0 + fl1, 24.94], [12.15, 0.65, 24.94], [12.26, 1.38 - fl2, 24.94], [12.42, 0.72, 24.94], [12.58, 1.12 + fl2, 24.94], [12.72, 0.35, 24.94]], 'fx', false, 1.02);
+    }
+    // Coffee mug handle & rising animated steam wisps
+    {
+      const mx = 7.52, mz = 21.52, my0 = s + 1.25, myTop = my0 + 0.36;
+      pushPolyEdges([
+        [mx - 0.16, my0 + 0.29, mz],
+        [mx - 0.27, my0 + 0.29, mz],
+        [mx - 0.30, my0 + 0.23, mz],
+        [mx - 0.30, my0 + 0.13, mz],
+        [mx - 0.27, my0 + 0.07, mz],
+        [mx - 0.16, my0 + 0.07, mz],
+      ], 'thin', false, 1.015);
+      for (let wIdx = 0; wIdx < 2; wIdx++) {
+        const ox = wIdx === 0 ? -0.05 : 0.06;
+        const oz = wIdx === 0 ? 0.03 : -0.04;
+        const phase = animTime * 1.45 + wIdx * 2.1;
+        const rise = ((animTime * 0.22 + wIdx * 0.5) % 1) * 0.16;
+        const pts = [];
+        for (let k = 0; k <= 6; k++) {
+          const t = k / 6;
+          const sy = myTop + 0.08 + rise + t * 0.56;
+          const sx = mx + ox + Math.sin(phase - t * 4.4) * (0.04 + t * 0.045);
+          const sz = mz + oz + Math.cos(phase * 0.8 - t * 3.6) * (0.03 + t * 0.03);
+          pts.push([sx, sy, sz]);
+        }
+        pushPolyEdges(pts, 'fx', false, 1.02);
+      }
     }
     let tvMarkQuad = null;
     if (camPos[0] < 16.4) {
