@@ -1001,6 +1001,7 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
   });
   ro.observe(container);
 
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let rafId = 0;
   let lastT = performance.now();
   function loop(now) {
@@ -1008,13 +1009,15 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
-    if (!autoOrbit && activePointers.size === 0 && now - lastInteract > 2500) {
-      autoOrbit = true;
-    }
+    if (!reducedMotion.matches) {
+      if (!autoOrbit && activePointers.size === 0 && now - lastInteract > 2500) {
+        autoOrbit = true;
+      }
 
-    if (autoOrbit) {
-      targetTheta += dt * 0.025;
-      dirty = true;
+      if (autoOrbit) {
+        targetTheta += dt * 0.025;
+        dirty = true;
+      }
     }
 
     const dTheta = targetTheta - theta;
@@ -1040,8 +1043,10 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
       dirty = true;
     }
 
-    animTime += dt;
-    dirty = true;
+    if (!reducedMotion.matches) {
+      animTime += dt;
+      dirty = true;
+    }
 
     if (dirty) {
       dirty = false;

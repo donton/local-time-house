@@ -34,8 +34,10 @@ if (roomStageEl) {
   livingStage = createLivingLineStage(roomStageEl);
 }
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 setMood(MOODS[moodIdx]);
 setInterval(() => {
+  if (reducedMotion.matches) return;
   moodIdx = (moodIdx + 1) % MOODS.length;
   setMood(MOODS[moodIdx]);
 }, 12000);
@@ -49,6 +51,8 @@ if (signupForm && signupEmail && signupStatus) {
 
   signupEmail.addEventListener('input', () => {
     signupForm.classList.remove('is-invalid');
+    signupEmail.removeAttribute('aria-invalid');
+    signupEmail.removeAttribute('aria-describedby');
     if (!signupStatus.hidden && !signupForm.hidden) {
       signupStatus.hidden = true;
       signupStatus.textContent = '';
@@ -62,6 +66,8 @@ if (signupForm && signupEmail && signupStatus) {
       signupForm.classList.remove('is-invalid');
       void signupForm.offsetWidth;
       signupForm.classList.add('is-invalid');
+      signupEmail.setAttribute('aria-invalid', 'true');
+      signupEmail.setAttribute('aria-describedby', 'signup-status');
       signupStatus.textContent = 'Enter a valid email.';
       signupStatus.hidden = false;
       signupEmail.focus();
@@ -92,6 +98,8 @@ if (signupForm && signupEmail && signupStatus) {
           throw new Error(data?.message || 'Request failed');
         }
       }
+      signupEmail.removeAttribute('aria-invalid');
+      signupEmail.removeAttribute('aria-describedby');
       signupForm.hidden = true;
       signupStatus.replaceChildren(document.createTextNode("You're in."));
       const resetBtn = document.createElement('button');
@@ -100,6 +108,8 @@ if (signupForm && signupEmail && signupStatus) {
       resetBtn.textContent = 'Add another';
       resetBtn.addEventListener('click', () => {
         signupEmail.value = '';
+        signupEmail.removeAttribute('aria-invalid');
+        signupEmail.removeAttribute('aria-describedby');
         if (btn) {
           btn.disabled = false;
           btn.textContent = '→';
@@ -116,6 +126,7 @@ if (signupForm && signupEmail && signupStatus) {
         btn.disabled = false;
         btn.textContent = '→';
       }
+      signupEmail.setAttribute('aria-describedby', 'signup-status');
       signupStatus.textContent = 'Something went wrong, try again.';
       signupStatus.hidden = false;
     }
