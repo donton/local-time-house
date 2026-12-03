@@ -37,7 +37,7 @@ if (roomStageEl) {
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 setMood(MOODS[moodIdx]);
 setInterval(() => {
-  if (reducedMotion.matches) return;
+  if (reducedMotion.matches || document.hidden) return;
   moodIdx = (moodIdx + 1) % MOODS.length;
   setMood(MOODS[moodIdx]);
 }, 12000);

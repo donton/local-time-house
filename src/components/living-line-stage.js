@@ -250,6 +250,7 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
   }
 
   // Reusable software Z-buffer
+  const coarseMQ = matchMedia('(pointer: coarse)');
   let zbuf = new Float32Array(1);
   let zw = 0, zh = 0;
   const hitPolys = [];
@@ -264,7 +265,7 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
     }
 
     const aspect = w / h;
-    const isMobile = matchMedia('(pointer: coarse)').matches || w <= 700;
+    const isMobile = coarseMQ.matches || w <= 700;
     const maxPixels = isMobile ? 360000 : 1200000;
     const zScale = isMobile ? 1.1 : Math.min(dpr, 1.35);
     let nextZW = Math.max(360, Math.round(w * zScale));
@@ -441,9 +442,9 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
       const len = Math.hypot(dx, dy);
       if (len < 0.5) return;
 
-      // With slope-scaled polygon offset in rasterizeTri, only a tiny tie-breaker bias is needed
+      // With slope-scaled polygon offset in rasterizeTri + 4-step bisection, 1.5-2.5px coarse steps give sub-pixel accuracy
       const effBias = depthBias > 1.01 ? depthBias : 1 + (depthBias - 1) * 0.25;
-      const steps = Math.max(2, Math.ceil(len / 0.75));
+      const steps = Math.max(2, Math.ceil(len / (isMobile ? 2.5 : 1.5)));
       const arr = buckets[tier];
       const isVis = t => {
         const x = pa[0] + dx * t;
@@ -1062,6 +1063,10 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
   let lastT = performance.now();
   function loop(now) {
     rafId = requestAnimationFrame(loop);
+    if (document.hidden) {
+      lastT = now;
+      return;
+    }
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 

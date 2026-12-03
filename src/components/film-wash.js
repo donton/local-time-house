@@ -242,9 +242,10 @@ export function createFilmWash(container, initialOptions = {}) {
     accent: gl.getUniformLocation(prog, 'u_accent'),
   };
 
+  const coarseMQ = matchMedia('(pointer: coarse)');
   function resize() {
-    // Crisp 1x-1.5x DPR for fine, sharp 35mm film grain
-    const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+    // Crisp 1x on mobile (soft gradient wash), up to 1.5x on desktop
+    const scale = Math.min(window.devicePixelRatio || 1, coarseMQ.matches ? 1.0 : 1.5);
     const w = Math.max(240, Math.round((container.clientWidth || window.innerWidth) * scale));
     const h = Math.max(240, Math.round((container.clientHeight || window.innerHeight) * scale));
     if (canvas.width !== w || canvas.height !== h) {
