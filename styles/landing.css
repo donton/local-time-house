@@ -205,10 +205,17 @@ html, body {
   height: 100%;
   display: block;
   pointer-events: auto;
+  touch-action: none;
   cursor: grab;
 }
 .room-stage:active {
   cursor: grabbing;
+}
+
+@media (pointer: coarse) {
+  .film-grain {
+    display: none;
+  }
 }
 
 /* Header Links */

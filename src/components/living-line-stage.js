@@ -54,12 +54,14 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
   let idleTime = 0;
   let autoOrbit = true;
   let dirty = true;
+  let inkSyncUntil = performance.now() + 5200;
 
   function syncInkFromCSS(el = document.documentElement) {
     const cs = getComputedStyle(el);
     const val = (cs.getPropertyValue('--line-ink') || cs.getPropertyValue('--ink')).trim();
     if (val) {
       targetInkRGB = parseHexRGB(val);
+      inkSyncUntil = performance.now() + 5200;
       dirty = true;
     }
   }
@@ -262,8 +264,16 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
     }
 
     const aspect = w / h;
-    const nextZW = Math.max(1280, Math.min(1920, Math.round(w * Math.min(dpr, 1.5))));
-    const nextZH = Math.max(320, Math.round(nextZW / aspect));
+    const isMobile = matchMedia('(pointer: coarse)').matches || w <= 700;
+    const maxPixels = isMobile ? 360000 : 1200000;
+    const zScale = isMobile ? 1.1 : Math.min(dpr, 1.35);
+    let nextZW = Math.max(360, Math.round(w * zScale));
+    let nextZH = Math.max(320, Math.round(nextZW / aspect));
+    if (nextZW * nextZH > maxPixels) {
+      const shrink = Math.sqrt(maxPixels / (nextZW * nextZH));
+      nextZW = Math.max(320, Math.round(nextZW * shrink));
+      nextZH = Math.max(320, Math.round(nextZH * shrink));
+    }
     if (nextZW !== zw || nextZH !== zh) {
       zw = nextZW;
       zh = nextZH;
@@ -1083,10 +1093,12 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
       dirty = true;
     }
 
-    const liveColor = getComputedStyle(document.body).color;
-    if (liveColor && liveColor !== inkColor) {
-      inkColor = liveColor;
-      dirty = true;
+    if (now < inkSyncUntil) {
+      const liveColor = getComputedStyle(document.body).color;
+      if (liveColor && liveColor !== inkColor) {
+        inkColor = liveColor;
+        dirty = true;
+      }
     }
 
     if (!reducedMotion.matches) {
