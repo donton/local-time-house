@@ -20,7 +20,7 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
   let markReady = false;
   let lastSpriteInk = '';
   markImg.onload = () => { markReady = true; dirty = true; };
-  const target = [10.2, 3.0, 21.0];
+  const target = [9.5, 3.0, 21.0];
 
   const initDx = 11.5 - target[0];
   const initDy = 5.5 - target[1];
