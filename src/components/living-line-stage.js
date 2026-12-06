@@ -374,10 +374,10 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
       }
     }
     if (camPos[1] >= 0) {
-      rasterizePoly(kitchenFloorPts);
+      rasterizePoly(kitchenFloorPts, 1.001);
     }
     if (camPos[1] >= 0 && camPos[2] <= 16.54) {
-      rasterizePoly([[2.51, s, 16.54], [16.52, s, 16.54], [16.52, 0, 16.54], [2.51, 0, 16.54]], 1.012);
+      rasterizePoly([[2.51, s, 16.54], [16.52, s, 16.54], [16.52, 0, 16.54], [2.51, 0, 16.54]]);
     } else if (camPos[2] > 16.54) {
       rasterizePoly([[2.51, s, 16.54], [15.01, s, 16.54], [15.01, 0, 16.54], [2.51, 0, 16.54]]);
     }
@@ -559,7 +559,7 @@ export function createLivingLineStage(container, { onHotspotChange } = {}) {
     if (camPos[1] >= 0 && camPos[2] <= 16.54) {
       pushPolyEdges(
         [[15.01, 0, 16.54], [2.51, 0, 16.54], [2.51, s, 16.54], [16.52, s, 16.54], [16.52, 0, 16.54]],
-        'line', false, 1.015
+        'line', false, 1.002
       );
     } else if (camPos[2] > 16.54) {
       pushPolyEdges([[2.51, s, 16.54], [15.01, s, 16.54], [15.01, 0, 16.54], [2.51, 0, 16.54]], 'line', true, 1.005);
