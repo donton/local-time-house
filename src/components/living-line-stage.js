@@ -39,7 +39,7 @@ export function createLivingLineStage(container) {
   let targetRadius = initR;
 
   let animTime = 0;
-  let introElapsed = reducedMotion.matches ? 1.35 : 0;
+  let introElapsed = reducedMotion.matches ? 2.4 : 0;
   let introProgress = reducedMotion.matches ? 1 : 0;
   let autoOrbit = true;
   let dirty = true;
@@ -1269,9 +1269,9 @@ export function createLivingLineStage(container) {
     lastT = now;
 
     if (!reducedMotion.matches) {
-      if (introElapsed < 1.35) {
-        introElapsed = Math.min(1.35, introElapsed + dt);
-        const u = introElapsed / 1.35;
+      if (introElapsed < 2.4) {
+        introElapsed = Math.min(2.4, introElapsed + dt);
+        const u = introElapsed / 2.4;
         introProgress = 1 - Math.pow(1 - u, 3);
         dirty = true;
       } else {
@@ -1280,7 +1280,7 @@ export function createLivingLineStage(container) {
       if (!autoOrbit && activePointers.size === 0 && now - lastInteract > 2500) {
         autoOrbit = true;
       }
-      if (autoOrbit && introElapsed >= 1.35) {
+      if (autoOrbit && introElapsed >= 2.4) {
         targetTheta += dt * 0.025;
         dirty = true;
       }
@@ -1290,7 +1290,7 @@ export function createLivingLineStage(container) {
     const dPhi = targetPhi - phi;
     const dRadius = targetRadius - radius;
     const moving = Math.abs(dTheta) > 1e-4 || Math.abs(dPhi) > 1e-4 || Math.abs(dRadius) > 1e-3;
-    const camEase = introElapsed < 1.35 ? 0.065 : 0.14;
+    const camEase = introElapsed < 2.4 ? 0.042 : 0.14;
 
     if (moving) {
       theta += dTheta * camEase;
