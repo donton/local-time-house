@@ -399,11 +399,10 @@ export function createLivingLineStage(container) {
   addSeg(staticLines, [15.01, 0, 16.54], [15.01, 0, 16.55]);
 
   addBox(staticTris, null, [10.51, 15.01], [s, -0.5], [16.54, 17.46], false);
-  addSeg(staticLines, [15.01, s, 16.54], [10.51, s, 16.54]);
-  addPolySegs(staticLines, [[10.51, -0.5, 16.54], [10.51, -0.5, 17.46], [15.01, -0.5, 17.46], [15.01, -0.5, 16.54]], false);
+  addPolySegs(staticLines, [[10.51, -0.5, 16.55], [10.51, -0.5, 17.46], [15.01, -0.5, 17.46], [15.01, -0.5, 16.55]], false);
   addPolySegs(staticLines, [[10.51, s, 17.46], [15.01, s, 17.46]], false);
-  addSeg(staticLines, [10.51, s, 16.54], [10.51, s, 17.46]);
-  addSeg(staticLines, [15.01, s, 16.54], [15.01, s, 17.46]);
+  addSeg(staticLines, [10.51, s, 16.55], [10.51, s, 17.46]);
+  addSeg(staticLines, [15.01, s, 16.55], [15.01, s, 17.46]);
   addSeg(staticLines, [10.51, s, 17.46], [10.51, -0.5, 17.46]);
   addSeg(staticLines, [15.01, s, 17.46], [15.01, -0.5, 17.46]);
 
