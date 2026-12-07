@@ -102,6 +102,7 @@ if (signupForm && signupEmail && signupStatus) {
       signupEmail.removeAttribute('aria-describedby');
       signupForm.hidden = true;
       signupStatus.replaceChildren(document.createTextNode("You're in."));
+      window.posthog?.capture('email_signup_completed');
       const resetBtn = document.createElement('button');
       resetBtn.type = 'button';
       resetBtn.className = 'signup-reset';
@@ -133,3 +134,8 @@ if (signupForm && signupEmail && signupStatus) {
     }
   });
 }
+
+// Track clicks through to the 3D model.
+document.querySelector('a[href="./model.html"]')?.addEventListener('click', () => {
+  window.posthog?.capture('model_opened');
+});
