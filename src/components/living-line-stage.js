@@ -397,9 +397,6 @@ export function createLivingLineStage(container) {
   addPolySegs(staticLines, [[10.51, 0, 16.55], [15.01, 0, 16.55]], false);
   addSeg(staticLines, [10.51, 0, 16.54], [10.51, 0, 16.55]);
   addSeg(staticLines, [15.01, 0, 16.54], [15.01, 0, 16.55]);
-  addSeg(staticLines, [15.01, -0.5, 16.55], [15.01, 0, 16.55]);
-  addSeg(staticLines, [10.51, -0.5, 16.55], [10.51, 0, 16.55]);
-  addSeg(staticLines, [10.51, -0.5, 16.55], [15.01, -0.5, 16.55]);
 
   addBox(staticTris, null, [10.51, 15.01], [s, -0.5], [16.54, 17.46], false);
   addSeg(staticLines, [15.01, s, 16.54], [10.51, s, 16.54]);
@@ -1024,6 +1021,9 @@ export function createLivingLineStage(container) {
     }
     if (camPos[2] > 16.54 || camPos[1] < 0) {
       addSeg(dynLines, [nx1, s, wz0], [nx1, 0, wz0]);
+      addSeg(dynLines, [15.01, -0.5, 16.55], [15.01, 0, 16.55]);
+      addSeg(dynLines, [10.51, -0.5, 16.55], [10.51, 0, 16.55]);
+      addSeg(dynLines, [10.51, -0.5, 16.55], [15.01, -0.5, 16.55]);
     }
 
     // Stair-to-couch profile along x = 10.51
