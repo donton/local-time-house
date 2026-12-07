@@ -1028,8 +1028,7 @@ export function createLivingLineStage(container) {
     // Stair-to-couch profile along x = 10.51
     if (camPos[0] > 10.51) {
       addPolySegs(dynLines, [
-        [10.51, 0, 16.54],
-        [10.51, -0.5, 16.54],
+        [10.51, -0.5, 16.55],
         [10.51, -0.5, 17.46],
         [10.51, -1.0, 17.46],
         [10.51, -1.0, 18.38],
