@@ -114,12 +114,29 @@ html, body {
 }
 
 /* Full-bleed WebGL film wash + stationary matte paper grain */
+@keyframes filmBloom {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes uiRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .bg-field {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  background-color: var(--film-shadow);
 }
 
 .film-wash-canvas {
@@ -128,6 +145,7 @@ html, body {
   width: 100%;
   height: 100%;
   display: block;
+  animation: filmBloom 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
 }
 
 .film-grain {
@@ -159,6 +177,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  animation: uiRiseIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.62s both;
 }
 
 .brand-lockup {
@@ -264,6 +283,17 @@ html, body {
   justify-content: space-between;
   gap: 24px;
   padding-top: 8px;
+  animation: uiRiseIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.78s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film-wash-canvas,
+  .site-header,
+  .site-footer {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .signup-wrap {

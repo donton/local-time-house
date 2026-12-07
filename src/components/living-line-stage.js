@@ -30,14 +30,17 @@ export function createLivingLineStage(container) {
   const initTheta = Math.atan2(initDx, initDz);
   const initPhi = Math.acos(initDy / initR);
 
-  let theta = initTheta;
-  let phi = initPhi;
-  let radius = initR;
-  let targetTheta = theta;
-  let targetPhi = phi;
-  let targetRadius = radius;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let theta = reducedMotion.matches ? initTheta : initTheta - 0.11;
+  let phi = reducedMotion.matches ? initPhi : initPhi - 0.06;
+  let radius = reducedMotion.matches ? initR : initR + 2.8;
+  let targetTheta = initTheta;
+  let targetPhi = initPhi;
+  let targetRadius = initR;
 
   let animTime = 0;
+  let introElapsed = reducedMotion.matches ? 1.35 : 0;
+  let introProgress = reducedMotion.matches ? 1 : 0;
   let autoOrbit = true;
   let dirty = true;
   let inkSyncUntil = performance.now() + 5200;
@@ -140,9 +143,12 @@ export function createLivingLineStage(container) {
      uniform mat4 u_vp;
      uniform vec2 u_res;
      uniform float u_halfW;
+     uniform float u_intro;
      varying float v_dist;
      varying vec2 v_edge;
      varying float v_depth;
+     varying float v_along;
+     varying float v_segProg;
      void main() {
        vec4 cA = u_vp * vec4(a_a, 1.0);
        vec4 cB = u_vp * vec4(a_b, 1.0);
@@ -151,6 +157,8 @@ export function createLivingLineStage(container) {
          gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
          v_dist = 0.0;
          v_depth = 12.0;
+         v_along = 0.0;
+         v_segProg = 1.0;
          return;
        }
        if (cA.w < 0.05) {
@@ -171,6 +179,17 @@ export function createLivingLineStage(container) {
        float capSign = a_uv.x * 2.0 - 1.0;
        vec4 base = mix(cA, cB, a_uv.x);
        v_depth = base.w;
+       v_along = a_uv.x;
+       if (u_intro >= 0.999) {
+         v_segProg = 1.0;
+       } else {
+         vec3 mid = 0.5 * (a_a + a_b);
+         float hNorm = clamp((mid.y + 1.5) / 10.5, 0.0, 1.0);
+         float dNorm = clamp(length(mid.xz - vec2(9.5, 21.0)) / 14.0, 0.0, 1.0);
+         float delay = hNorm * 0.42 + dNorm * 0.16;
+         float sp = clamp((u_intro - delay) / 0.42, 0.0, 1.0);
+         v_segProg = sp * sp * (3.0 - 2.0 * sp);
+       }
        vec2 offPx = perp * (a_uv.y * expand) + dir * (capSign * u_halfW * 0.45);
        base.xy += (offPx * 2.0 / u_res) * base.w;
        gl_Position = base;
@@ -182,11 +201,17 @@ export function createLivingLineStage(container) {
      varying float v_dist;
      varying vec2 v_edge;
      varying float v_depth;
+     varying float v_along;
+     varying float v_segProg;
      void main() {
        float cov = 1.0 - smoothstep(v_edge.x, v_edge.y, abs(v_dist));
        if (cov < 0.01) discard;
+       float tipMask = v_segProg >= 0.999
+         ? 1.0
+         : smoothstep(0.0, 0.04, v_segProg) * (1.0 - smoothstep(v_segProg - 0.06, v_segProg + 0.005, v_along));
+       if (tipMask < 0.01) discard;
        float depthFade = mix(1.0, 0.80, clamp((v_depth - 12.0) / 16.0, 0.0, 1.0));
-       float a = cov * u_alpha * depthFade;
+       float a = cov * u_alpha * depthFade * tipMask;
        gl_FragColor = vec4(u_color * a, a);
      }`,
     ['a_a', 'a_b', 'a_uv']
@@ -194,6 +219,7 @@ export function createLivingLineStage(container) {
   const lineLocVP = gl.getUniformLocation(lineProg, 'u_vp');
   const lineLocRes = gl.getUniformLocation(lineProg, 'u_res');
   const lineLocHalfW = gl.getUniformLocation(lineProg, 'u_halfW');
+  const lineLocIntro = gl.getUniformLocation(lineProg, 'u_intro');
   const lineLocColor = gl.getUniformLocation(lineProg, 'u_color');
   const lineLocAlpha = gl.getUniformLocation(lineProg, 'u_alpha');
 
@@ -209,9 +235,10 @@ export function createLivingLineStage(container) {
     `precision mediump float;
      uniform sampler2D u_tex;
      uniform vec3 u_color;
+     uniform float u_alpha;
      varying vec2 v_uv;
      void main() {
-       float a = texture2D(u_tex, v_uv).a;
+       float a = texture2D(u_tex, v_uv).a * u_alpha;
        if (a < 0.02) discard;
        gl_FragColor = vec4(u_color * a, a);
      }`,
@@ -220,6 +247,7 @@ export function createLivingLineStage(container) {
   const tvLocVP = gl.getUniformLocation(tvProg, 'u_vp');
   const tvLocTex = gl.getUniformLocation(tvProg, 'u_tex');
   const tvLocColor = gl.getUniformLocation(tvProg, 'u_color');
+  const tvLocAlpha = gl.getUniformLocation(tvProg, 'u_alpha');
 
   // Texture for TV bouncing brand mark
   const markTex = gl.createTexture();
@@ -765,6 +793,7 @@ export function createLivingLineStage(container) {
     gl.enableVertexAttribArray(2);
     gl.uniformMatrix4fv(lineLocVP, false, vpMat);
     gl.uniform2f(lineLocRes, fbW, fbH);
+    gl.uniform1f(lineLocIntro, introProgress);
     gl.uniform3f(lineLocColor, inkRGB01[0], inkRGB01[1], inkRGB01[2]);
   }
 
@@ -1133,6 +1162,7 @@ export function createLivingLineStage(container) {
       gl.disableVertexAttribArray(2);
       gl.uniformMatrix4fv(tvLocVP, false, vpMat);
       gl.uniform3f(tvLocColor, inkRGB01[0], inkRGB01[1], inkRGB01[2]);
+      gl.uniform1f(tvLocAlpha, Math.max(0, Math.min(1, (introProgress - 0.65) / 0.35)));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, markTex);
       gl.uniform1i(tvLocTex, 0);
@@ -1227,7 +1257,6 @@ export function createLivingLineStage(container) {
   });
   ro.observe(container);
 
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let rafId = 0;
   let lastT = performance.now();
   function loop(now) {
@@ -1240,10 +1269,18 @@ export function createLivingLineStage(container) {
     lastT = now;
 
     if (!reducedMotion.matches) {
+      if (introElapsed < 1.35) {
+        introElapsed = Math.min(1.35, introElapsed + dt);
+        const u = introElapsed / 1.35;
+        introProgress = 1 - Math.pow(1 - u, 3);
+        dirty = true;
+      } else {
+        introProgress = 1;
+      }
       if (!autoOrbit && activePointers.size === 0 && now - lastInteract > 2500) {
         autoOrbit = true;
       }
-      if (autoOrbit) {
+      if (autoOrbit && introElapsed >= 1.35) {
         targetTheta += dt * 0.025;
         dirty = true;
       }
@@ -1253,11 +1290,12 @@ export function createLivingLineStage(container) {
     const dPhi = targetPhi - phi;
     const dRadius = targetRadius - radius;
     const moving = Math.abs(dTheta) > 1e-4 || Math.abs(dPhi) > 1e-4 || Math.abs(dRadius) > 1e-3;
+    const camEase = introElapsed < 1.35 ? 0.065 : 0.14;
 
     if (moving) {
-      theta += dTheta * 0.14;
-      phi += dPhi * 0.14;
-      radius += dRadius * 0.14;
+      theta += dTheta * camEase;
+      phi += dPhi * camEase;
+      radius += dRadius * camEase;
       dirty = true;
     } else if (theta !== targetTheta || phi !== targetPhi || radius !== targetRadius) {
       theta = targetTheta;
