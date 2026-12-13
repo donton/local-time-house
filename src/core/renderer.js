@@ -10,9 +10,9 @@ import { root } from '../house/site-and-floors.js';
 const stage = document.getElementById('stage');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, LITE ? 1.15 : 1.25));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, RT.maquette ? (LITE ? 1.15 : 2) : (LITE ? 1.15 : 1.25)));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = RT.maquette ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 // Shadows are re-rendered only when something changes (the scene is static; the camera does not affect them).
 renderer.shadowMap.autoUpdate = false;
 
@@ -108,18 +108,20 @@ async function takeSnapshot() {
     const SNAP_SIZE = 2048;
     renderer.setPixelRatio(1);
     renderer.setSize(SNAP_SIZE, SNAP_SIZE, false);
+    if (RT.onResize) RT.onResize(SNAP_SIZE, SNAP_SIZE);
     camera.aspect = 1;
     camera.fov = prevFov > 60 ? Math.min(92, prevFov + 10) : Math.min(68, prevFov + 16);
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    if (RT.renderScene) RT.renderScene(); else renderer.render(scene, camera);
     dataUrl = renderer.domElement.toDataURL('image/png');
   } finally {
     renderer.setPixelRatio(prevPR);
     renderer.setSize(prevSize.x, prevSize.y, false);
+    if (RT.onResize) RT.onResize(prevSize.x, prevSize.y);
     camera.aspect = prevAspect;
     camera.fov = prevFov;
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    if (RT.renderScene) RT.renderScene(); else renderer.render(scene, camera);
   }
   try {
     if (!dataUrl) return;

@@ -21,6 +21,7 @@ import { tourGo, enterTour, exitTour, tourStep } from './modes/tour-mode.js';
 import { applyState, liveSyncStep } from './ui/controls-ui.js';
 import { phoneStep } from './ui/phone-ui.js';
 import { batchSceneGeometries } from './core/batching.js';
+import { initMaquetteStyle } from './systems/maquette-style.js';
 
 // 3. Lazy-loading wrappers for optional heavy modes ("A Year Here" & "Build the House")
 let _tlModPromise = null;
@@ -56,6 +57,7 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   if (!Number.isFinite(camera.position.x)) { camera.position.copy(homePos()); controls.target.copy(HOME.target); }
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (RT.onResize) RT.onResize(window.innerWidth, window.innerHeight);
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
 });
 
@@ -101,7 +103,7 @@ renderer.setAnimationLoop(() => {
   governor(true);
   const wasDirty = RT.DIRTY > 0;
   if (RT.DIRTY > 0) RT.DIRTY--;
-  renderer.render(scene, camera);
+  if (RT.renderScene) RT.renderScene(); else renderer.render(scene, camera);
   updateLaundryToggle(camera);
   if (state.labels) {
     const camMoved = _lPos.distanceToSquared(camera.position) > 1e-6 || Math.abs(_lQuat.dot(camera.quaternion)) < 0.999999;
@@ -114,6 +116,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // 5. Initial state & deep static geometry batching
+if (RT.maquette) initMaquetteStyle();
 applyState();
 batchSceneGeometries();
 
@@ -135,6 +138,9 @@ window.__house = {
   exitBuild: () => MODES.exitBuild(),
   MATS, TWEENS, LAND, PATIO, WEST_DECK, GRILL, SKYLIGHTS, KIT, DR,
   FAN, FX_FIRE: RT.FX_FIRE, FX_TV: RT.FX_TV, FX_SHOWERS, FX_MIRRORS,
+  maquetteReady: () => RT.maquetteReady,
+  setLiveTime: on => { RT.liveTime = !!on; RT.liveSync = null; },
+  renderNow: () => { renderer.shadowMap.needsUpdate = true; if (RT.renderScene) RT.renderScene(); else renderer.render(scene, camera); RT.DIRTY = 0; RT.shadowFrames = 0; },
 };
 
 // Idle-prefetch optional Timeline & Build modules after first render

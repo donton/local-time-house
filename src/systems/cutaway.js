@@ -17,6 +17,7 @@ function clipVariant(el) {
     if (!v) {
       v = el.base.clone(); v.clippingPlanes = [CUT.planes[el.key]]; v.clipShadows = true; v.userData.base = el.base;
       if (el.base.userData.extLights) exteriorLightsOnly(v);
+      if (el.base.userData.onMaqClone) el.base.userData.onMaqClone(v);
       _clipCache.set(k, v);
       CUT.variants.push(v);
     }

@@ -462,7 +462,7 @@ const _liveAtmo = () => (RT.liveTime && RT.andesWx && WX_ATMO[RT.andesWx.key]) |
 
 const SITE_NORTH_DEG = 23.7; // Crescent Hill runs ~66.3° ENE; house front (+Z) faces ~156.3° SSE (23.7° E of True South)
 function applySun() {
-  if (RT.nightOn) { sun.castShadow = true; return; }
+  if (RT.nightOn) { sun.castShadow = true; if (RT.onSunUpdate) RT.onSunUpdate(); return; }
   const lt = RT.liveTime ? localTimeAndes() : null;
   const doy = lt ? lt.doy : (_SEASON_DOY[state.season] ?? 288);
   const isDST = lt ? lt.isDST : state.season !== 'winter';
@@ -487,17 +487,24 @@ function applySun() {
   sun.castShadow = atmo.sunMul > 0.25 && twi > 0.1;
   sun.color.setRGB(1, 0.72 + 0.23 * k, 0.48 + 0.41 * k);                               // richer golden-hour warmth near horizon
   hemi.intensity = DAY.hemi * (0.55 + 0.45 * k) * (0.4 + 0.6 * twi) * atmo.hemiMul;
+  if (RT.onSunUpdate) RT.onSunUpdate();
 }
 
 function applySceneTheme() {
   const atmo = _liveAtmo();
   if (scene.fog) { scene.fog.near = atmo.fogNear; scene.fog.far = atmo.fogFar; }
-  if (RT.nightOn) { scene.background = new THREE.Color(NIGHTSET.bg); if (scene.fog) scene.fog.color.copy(scene.background); return; }
+  if (RT.nightOn) {
+    scene.background = new THREE.Color(NIGHTSET.bg);
+    if (scene.fog) scene.fog.color.copy(scene.background);
+    if (RT.onThemeUpdate) RT.onThemeUpdate();
+    return;
+  }
   let s = 'fall'; try { s = state.season; } catch {}
   const bg = new THREE.Color(DAY_SKY[s] || 0xcedbe6);
   if (atmo.skyLerp > 0) bg.lerp(new THREE.Color(atmo.skyTarget), atmo.skyLerp);
   scene.background = bg;
   if (scene.fog) scene.fog.color.copy(scene.background);
+  if (RT.onThemeUpdate) RT.onThemeUpdate();
 }
 
 applySceneTheme();

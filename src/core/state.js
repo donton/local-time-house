@@ -68,6 +68,13 @@ export const RT = {
   solids: [],
   grounds: [],
   lastFound: -1,
+  maquette: typeof location !== 'undefined' && new URLSearchParams(location.search).get('style') === 'maquette',
+  renderScene: null,
+  onResize: null,
+  onThemeUpdate: null,
+  onSunUpdate: null,
+  onSeasonUpdate: null,
+  maquetteReady: Promise.resolve(),
 };
 
 export function wake(n = 6) {

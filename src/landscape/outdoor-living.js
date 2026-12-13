@@ -617,6 +617,7 @@ function applySeason(name) {
   PATIO.brickMat.roughness = 0.9; PATIO.brickMat.metalness = 0; PATIO.mortarMat.roughness = 1;
   applySceneTheme();
   markShadows();
+  if (RT.onSeasonUpdate) RT.onSeasonUpdate(name);
 }
 applySceneTheme();
 
