@@ -288,6 +288,25 @@ setInterval(() => {
 }, 60000);
 document.getElementById('btn-reset').addEventListener('click', () => { camera.position.copy(homePos()); controls.target.copy(HOME.target); controls.update(); });
 
+const stClassic = document.getElementById('st-classic');
+const stMaquette = document.getElementById('st-maquette');
+if (stClassic) stClassic.setAttribute('aria-pressed', String(!RT.maquette));
+if (stMaquette) stMaquette.setAttribute('aria-pressed', String(!!RT.maquette));
+function setRenderStyle(useMaquette) {
+  if (!!useMaquette === !!RT.maquette) return;
+  try {
+    if (useMaquette) localStorage.setItem('lth-style', 'maquette');
+    else localStorage.removeItem('lth-style');
+  } catch {}
+  try { window.posthog?.capture?.('render_style_changed', { style: useMaquette ? 'maquette' : 'classic' }); } catch {}
+  const u = new URL(location.href);
+  if (useMaquette) u.searchParams.set('style', 'maquette');
+  else u.searchParams.delete('style');
+  location.assign(u.toString());
+}
+stClassic?.addEventListener('click', () => setRenderStyle(false));
+stMaquette?.addEventListener('click', () => setRenderStyle(true));
+
 // Wire Timeline & Build mode buttons through MODES (supporting dynamic import() lazy loading)
 document.getElementById('btn-timeline').addEventListener('click', () => MODES.enterTimeline());
 document.getElementById('btn-build').addEventListener('click', () => MODES.enterBuild());

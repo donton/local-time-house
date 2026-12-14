@@ -44,6 +44,14 @@ export const state = {
   season: _initAndes.season,
 };
 
+function resolveMaquetteFlag() {
+  if (typeof location === 'undefined') return false;
+  const param = new URLSearchParams(location.search).get('style');
+  if (param === 'maquette') return true;
+  if (param === 'classic' || param === 'default') return false;
+  try { return localStorage.getItem('lth-style') === 'maquette'; } catch { return false; }
+}
+
 // Shared mutable runtime state across modules (avoids ES module live-binding reassignment issues)
 export const RT = {
   liveTime: true,
@@ -68,7 +76,7 @@ export const RT = {
   solids: [],
   grounds: [],
   lastFound: -1,
-  maquette: typeof location !== 'undefined' && new URLSearchParams(location.search).get('style') === 'maquette',
+  maquette: resolveMaquetteFlag(),
   renderScene: null,
   onResize: null,
   onThemeUpdate: null,

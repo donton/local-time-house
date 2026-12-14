@@ -323,6 +323,7 @@ body.m .row.sep { border-left: 0; padding-left: 0; }
 body.m #msheet .row { display: grid; gap: 6px; }
 body.m #msheet .slider { gap: 10px; }
 body.m #msheet .slider input { height: 28px; flex: 1; }
+body.m #msheet .seg button { min-height: 36px; font-size: 13px; }
 body.m #msheet .more-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
 body.m #msheet .more-row .tog, body.m #msheet .more-row .btn { box-sizing: border-box; justify-content: center; border-radius: 6px; min-height: 42px; padding: 10px 12px; font-size: 13.5px; width: 100%; }
 body.m #msheet .more-row .btn.subtle { background: transparent; border: 1px solid var(--rule); color: var(--ink); }

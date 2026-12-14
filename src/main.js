@@ -21,7 +21,6 @@ import { tourGo, enterTour, exitTour, tourStep } from './modes/tour-mode.js';
 import { applyState, liveSyncStep } from './ui/controls-ui.js';
 import { phoneStep } from './ui/phone-ui.js';
 import { batchSceneGeometries } from './core/batching.js';
-import { initMaquetteStyle } from './systems/maquette-style.js';
 
 // 3. Lazy-loading wrappers for optional heavy modes ("A Year Here" & "Build the House")
 let _tlModPromise = null;
@@ -88,6 +87,14 @@ function animating() {
   return false;
 }
 
+// 5. Initial state & deep static geometry batching (before starting render loop so Maquette never flashes Classic)
+if (RT.maquette) {
+  const { initMaquetteStyle } = await import('./systems/maquette-style.js');
+  initMaquetteStyle();
+}
+applyState();
+batchSceneGeometries();
+
 let lastDraw = 0;
 const _lPos = new THREE.Vector3(), _lQuat = new THREE.Quaternion();
 renderer.setAnimationLoop(() => {
@@ -114,11 +121,6 @@ renderer.setAnimationLoop(() => {
     }
   }
 });
-
-// 5. Initial state & deep static geometry batching
-if (RT.maquette) initMaquetteStyle();
-applyState();
-batchSceneGeometries();
 
 addEventListener('visibilitychange', () => wake(10));
 addEventListener('pointerdown', () => wake(10), true);

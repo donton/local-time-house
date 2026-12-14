@@ -46,7 +46,7 @@ posthog.init('phc_wYyn6HuoEnf6tXNb9fdxa8vPpSyzfd9cPkQvW8hi2LmL',{api_host:'https
 <link rel="modulepreload" href="src/landscape/outdoor-living.js">
 <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="styles/main.css?v=11">
+<link rel="stylesheet" href="styles/main.css?v=12">
 
 <div id="stage" aria-label="3D model of Local Time House"></div>
 <script>if (matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)').matches) document.body.classList.add('m');</script>
@@ -137,6 +137,13 @@ posthog.init('phc_wYyn6HuoEnf6tXNb9fdxa8vPpSyzfd9cPkQvW8hi2LmL',{api_host:'https
           <div class="row">
             <label class="lbl" for="explode">Explode floors</label>
             <div class="slider"><input id="explode" type="range" min="0" max="1" step="0.01" value="0"><output id="explode-out" for="explode">0%</output></div>
+          </div>
+          <div class="row" id="style-row">
+            <label class="lbl">Render style</label>
+            <div class="seg" role="group" aria-label="Render style">
+              <button id="st-classic" type="button" aria-pressed="true">Classic</button>
+              <button id="st-maquette" type="button" aria-pressed="false">Maquette</button>
+            </div>
           </div>
           <div class="more-row">
             <label class="tog"><input id="tg-labels" type="checkbox"> Room labels</label>

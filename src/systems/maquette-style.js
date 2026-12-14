@@ -1603,6 +1603,21 @@ diffuseColor.rgb *= clamp(flockGrain, 0.72, 1.28);`
     if (trunks) trunks.visible = false;
     if (canopies) canopies.visible = false;
     if (cones) cones.visible = false;
+    if (PLANTS.meshes) {
+      if (PLANTS.meshes[0]) PLANTS.meshes[0].visible = false;
+      if (PLANTS.meshes[1]) PLANTS.meshes[1].visible = false;
+      if (PLANTS.meshes[2]) PLANTS.meshes[2].visible = false;
+    }
+    if (PLANTS.boulders) PLANTS.boulders.visible = false;
+    if (CAR) {
+      if (CAR.car) CAR.car.visible = false;
+      if (CAR.cable) CAR.cable.visible = false;
+      if (CAR.plug) CAR.plug.visible = false;
+      if (Array.isArray(CAR.chargerMeshes)) CAR.chargerMeshes.forEach(m => { if (m) m.visible = false; });
+    }
+    if (MATS.roof) { MATS.roof.color.setHex(0x5c181f); MATS.roof.roughness = 0.38; MATS.roof.metalness = 0.28; }
+    if (MATS.siding) MATS.siding.color.setHex(0x6a261f);
+    if (MATS.sidingWood) MATS.sidingWood.color.setHex(0xe6d2ad);
 
     markShadows();
     wake(6);
