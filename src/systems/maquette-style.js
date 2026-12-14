@@ -1,25 +1,26 @@
 // Opt-in Tactile Museum Maquette style (?style=maquette):
-// Real 360° studio HDRI IBL, photographed CC0 PBR textures, 3D standing-seam roof ribs,
-// tight sculpted gallery plinth with baked contact AO on a warm oak tabletop,
-// airy alpha-cutout trees/spruces/birches/shrubs with dappled shadows, wispy grass, and subtle bloom + tilt-shift optics.
+// Native Three.js AgX tone mapping, Blender Cycles baked orthographic albedo & ambient occlusion maps,
+// real 360 studio HDRI IBL, CC0 PBR architectural textures, 3D standing-seam roof ribs,
+// real 3D sculpted miniature deciduous trees, spruces, birches, shrubs & tapered grass tufts,
+// charcoal museum-board plinth + oak frame tray, and subtle bloom + tilt-shift optics.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LV, LITE, roofTop } from '../config/constants.js';
-import { RT, WALK, state, nightRig, markShadows, wake } from '../core/state.js';
+import { FT, LV, LITE, HOME, roofTop } from '../config/constants.js';
+import { RT, WALK, state, nightRig, smoke, markShadows, wake } from '../core/state.js';
 import { MATS, M, exteriorLightsOnly } from '../core/materials.js';
 import { G } from '../house/site-and-floors.js';
 import { SKYLIGHTS, SKY_Z } from '../house/loft-and-roof.js';
 import { hemi, sun, fill } from '../house/lighting.js';
-import { LAND, PATIO_AT, terrainY, trunks, canopies, twigs, cones, PLANTS, CAR } from '../landscape/terrain-and-trees.js';
+import { LAND, PLANTS, BOLLARD_HALOS, CAR, trunks, canopies, twigs, cones } from '../landscape/terrain-and-trees.js';
 import { PATIO } from '../landscape/outdoor-living.js';
-import { renderer, scene, camera } from '../core/renderer.js';
+import { renderer, scene, camera, controls } from '../core/renderer.js';
 
-// Tighter museum plinth in plan feet (house, decks, patio, stepping stones, foreground bollards)
+// Exact tight museum plinth bounds matching Blender Cycles ortho bakes (plan feet)
 const PLINTH = {
-  x0: -34,
-  x1: 72,
-  z0: -24,
-  z1: 60,
+  x0: -32,
+  x1: 68,
+  z0: -22,
+  z1: 54,
   yBase: LV.GRADE - 6.0,
   trayH: 2.2,
   trayOut: 1.6,
@@ -31,22 +32,9 @@ function smoothstep(a, b, x) {
 }
 
 function makeRng(seed) {
-  let s = seed;
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
-
-function bleedAlphaRGB(ctx, size, fallbackRGB) {
-  const img = ctx.getImageData(0, 0, size, size);
-  const d = img.data;
-  const [fr, fg, fb] = fallbackRGB;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] < 12) {
-      d[i] = fr;
-      d[i + 1] = fg;
-      d[i + 2] = fb;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
 }
 
 function makeCanvasTex(px, draw, { repeat = true, srgb = true, aniso = 8 } = {}) {
@@ -54,30 +42,39 @@ function makeCanvasTex(px, draw, { repeat = true, srgb = true, aniso = 8 } = {})
   c.width = c.height = px;
   draw(c.getContext('2d'), px);
   const t = new THREE.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = aniso;
   return t;
 }
 
+function makeWhiteDataTex() {
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+  t.colorSpace = THREE.NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+// Exact port of render_blender_maquette.py:plinth_z (plan feet)
 function plinthY(x, z) {
-  const padY = LV.GRADE - 0.04;
-  const houseD = Math.max(0, Math.abs(x - 21) - 30, Math.abs(z - 14) - 18);
-  const patioD = Math.max(0, Math.hypot(x - PATIO_AT[0], z - PATIO_AT[1]) - 14);
-  const pathD = Math.max(0, Math.hypot((x - 42) * 0.48, z - 35) - 12);
+  const padY = LV.GRADE - 0.008 / FT;
+  const houseD = Math.max(0, Math.abs(x - 22.0) - 31.0, Math.abs(z - 14.0) - 18.0);
+  const patioD = Math.max(0, Math.hypot(x + 15.0, z - 41.0) - 14.0);
+  const pathD = Math.max(0, Math.hypot((x - 42.0) * 0.48, z - 35.0) - 12.0);
   const dClear = Math.min(houseD, patioD, pathD);
   if (dClear <= 0.01) return padY;
 
-  const tRaw = terrainY(x, z) - LV.GRADE;
   const k = smoothstep(0, 14, dClear);
-  const northLift = Math.max(0, (-6 - z) / 20) * 3.8;
-  const edgeWave = Math.sin(x * 0.095) * Math.cos(z * 0.115) * 0.6;
-  const h = Math.max(0, tRaw * 0.65 + northLift + edgeWave * k);
-  return padY + Math.min(7.4, h * k);
+  const northRise = Math.max(0, (-4.0 - z) / 18.0) * 4.4;
+  const westRise = Math.max(0, (-12.0 - x) / 22.0) * 2.2;
+  const eastRise = Math.max(0, (x - 52.0) / 18.0) * 1.8 * smoothstep(28.0, 4.0, z);
+  const knoll = 0.55 * Math.sin(x * 0.10) * Math.cos(z * 0.12);
+  const liftFt = Math.max(0, (northRise + westRise + eastRise + knoll) * k);
+  return padY + Math.min(6.2, liftFt);
 }
 
 /* =====================================================================
-   1. REAL STUDIO HDRI & CC0 PHOTOGRAPHED PBR TEXTURE LOADING
+   1. STUDIO HDRI, CC0 PBR MAPS & BLENDER CYCLES BAKED TEXTURE LOADING
    ===================================================================== */
 function buildStudioEnvironmentFallback() {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -140,35 +137,40 @@ async function loadMaquetteAssets(envs) {
   const loader = new THREE.TextureLoader();
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
 
-  const loadTex = async (file, srgb) => {
+  const loadTex = async (file, { srgb = true, clamp = false, channel = 0 } = {}) => {
     const t = await loader.loadAsync(`assets/maquette/${file}`);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.wrapS = t.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = maxAniso;
+    t.channel = channel;
     return t;
   };
 
   const texSpecs = {
-    grassDiff:   ['ground_grass_diff.webp', true],
-    grassNor:    ['ground_grass_nor.webp', false],
-    grassRough:  ['ground_grass_rough.webp', false],
-    gravelDiff:  ['ground_gravel_diff.webp', true],
-    gravelNor:   ['ground_gravel_nor.webp', false],
-    gravelRough: ['ground_gravel_rough.webp', false],
-    cedarDiff:   ['wood_cedar_diff.webp', true],
-    cedarNor:    ['wood_cedar_nor.webp', false],
-    cedarRough:  ['wood_cedar_rough.webp', false],
-    sidingDiff:  ['wood_siding_diff.webp', true],
-    sidingNor:   ['wood_siding_nor.webp', false],
-    sidingRough: ['wood_siding_rough.webp', false],
-    oakDiff:     ['wood_oak_diff.webp', true],
-    oakNor:      ['wood_oak_nor.webp', false],
-    oakRough:    ['wood_oak_rough.webp', false],
-    slateDiff:   ['stone_slate_diff.webp', true],
-    slateNor:    ['stone_slate_nor.webp', false],
-    slateRough:  ['stone_slate_rough.webp', false],
-    barkDiff:    ['bark_diff.webp', true],
-    barkNor:     ['bark_nor.webp', false],
+    gravelDiff:      ['ground_gravel_diff.webp',  { srgb: true }],
+    gravelNor:       ['ground_gravel_nor.webp',   { srgb: false }],
+    gravelRough:     ['ground_gravel_rough.webp', { srgb: false }],
+    cedarDiff:       ['wood_cedar_diff.webp',     { srgb: true }],
+    cedarNor:        ['wood_cedar_nor.webp',      { srgb: false }],
+    cedarRough:      ['wood_cedar_rough.webp',    { srgb: false }],
+    sidingDiff:      ['wood_siding_diff.webp',    { srgb: true }],
+    sidingNor:       ['wood_siding_nor.webp',     { srgb: false }],
+    sidingRough:     ['wood_siding_rough.webp',   { srgb: false }],
+    oakDiff:         ['wood_oak_diff.webp',       { srgb: true }],
+    oakNor:          ['wood_oak_nor.webp',        { srgb: false }],
+    oakRough:        ['wood_oak_rough.webp',      { srgb: false }],
+    slateDiff:       ['stone_slate_diff.webp',    { srgb: true }],
+    slateNor:        ['stone_slate_nor.webp',     { srgb: false }],
+    slateRough:      ['stone_slate_rough.webp',   { srgb: false }],
+    barkDiff:        ['bark_diff.webp',           { srgb: true }],
+    barkNor:         ['bark_nor.webp',            { srgb: false }],
+    bakedPlinthDiff: ['baked_plinth_diff.webp',   { srgb: true, clamp: true }],
+    bakedAoGround:   ['baked_ao_ground.webp',     { srgb: false, clamp: true, channel: 1 }],
+    bakedAoRoof:     ['baked_ao_roof.webp',       { srgb: false, clamp: true }],
+    bakedAoSouth:    ['baked_ao_south.webp',      { srgb: false, clamp: true }],
+    bakedAoNorth:    ['baked_ao_north.webp',      { srgb: false, clamp: true }],
+    bakedAoEast:     ['baked_ao_east.webp',       { srgb: false, clamp: true }],
+    bakedAoWest:     ['baked_ao_west.webp',       { srgb: false, clamp: true }],
   };
 
   const hdrPromise = import('three/addons/loaders/RGBELoader.js')
@@ -185,15 +187,166 @@ async function loadMaquetteAssets(envs) {
     .catch(err => console.warn('Maquette HDRI fallback:', err));
 
   const entries = await Promise.all(
-    Object.entries(texSpecs).map(async ([k, [f, srgb]]) => [k, await loadTex(f, srgb)])
+    Object.entries(texSpecs).map(async ([k, [f, opts]]) => [k, await loadTex(f, opts)])
   );
   await hdrPromise;
   return Object.fromEntries(entries);
 }
 
 /* =====================================================================
-   2. PHOTOGRAPHED ARCHITECTURAL PBR MATERIALS + ROOF RIBS
+   2. CYCLES BAKED WORLD-SPACE AO SHADER + CALIBRATED PBR MATERIALS
    ===================================================================== */
+const _maqAoAttached = new WeakMap();
+
+function createSharedAoUniforms() {
+  const white = makeWhiteDataTex();
+  return {
+    uMaqAoReady: { value: 0.0 },
+    uAoGround: { value: white },
+    uAoRoof:   { value: white },
+    uAoSouth:  { value: white },
+    uAoNorth:  { value: white },
+    uAoEast:   { value: white },
+    uAoWest:   { value: white },
+  };
+}
+
+function buildAoSamplerGlsl(mode, strength) {
+  const s = strength.toFixed(3);
+  if (mode === 'ground') {
+    return `
+      float sampleMaqAO() {
+        if (uMaqAoReady < 0.5) return 1.0;
+        float px = vMaqWorldPos.x / 0.3048 + 24.0;
+        float pz = vMaqWorldPos.z / 0.3048 + 13.5;
+        vec2 uv = vec2((px + 32.0) / 100.0, (54.0 - pz) / 76.0);
+        if (uv.x < 0.002 || uv.x > 0.998 || uv.y < 0.002 || uv.y > 0.998) return 1.0;
+        float raw = texture2D(uAoGround, uv).r;
+        return mix(1.0, max(raw, 0.42), ${s});
+      }
+    `;
+  }
+  if (mode === 'roof') {
+    return `
+      float sampleMaqAO() {
+        if (uMaqAoReady < 0.5) return 1.0;
+        vec3 wn = normalize(vMaqWorldNorm);
+        if (wn.y <= 0.15) return 0.88;
+        float px = vMaqWorldPos.x / 0.3048 + 24.0;
+        float pz = vMaqWorldPos.z / 0.3048 + 13.5;
+        vec2 uv = vec2((px + 10.0) / 62.0, (32.1640625 - pz) / 36.328125);
+        if (uv.x < 0.002 || uv.x > 0.998 || uv.y < 0.002 || uv.y > 0.998) return 1.0;
+        float raw = texture2D(uAoRoof, uv).r;
+        return mix(1.0, max(raw, 0.45), ${s});
+      }
+    `;
+  }
+  // mode === 'wall'
+  return `
+    float sampleMaqAO() {
+      if (uMaqAoReady < 0.5) return 1.0;
+      float px = vMaqWorldPos.x / 0.3048 + 24.0;
+      float py = vMaqWorldPos.y / 0.3048;
+      float pz = vMaqWorldPos.z / 0.3048 + 13.5;
+      vec3 wn = normalize(vMaqWorldNorm);
+      float raw = 1.0;
+      if (wn.z > 0.45) {
+        if (px < 24.3 && pz < 18.0 && py < 10.2) return 0.86;
+        vec2 uv = vec2((px + 11.0) / 62.0, (py + 3.53125) / 29.0625);
+        if (uv.x >= 0.002 && uv.x <= 0.998 && uv.y >= 0.002 && uv.y <= 0.998) {
+          raw = max(texture2D(uAoSouth, uv).r, 0.45);
+        }
+      } else if (wn.z < -0.45) {
+        vec2 uv = vec2((51.0 - px) / 62.0, (py + 3.53125) / 29.0625);
+        if (uv.x >= 0.002 && uv.x <= 0.998 && uv.y >= 0.002 && uv.y <= 0.998) {
+          raw = max(texture2D(uAoNorth, uv).r, 0.45);
+        }
+      } else if (wn.x > 0.45) {
+        vec2 uv = vec2((31.0 - pz) / 34.0, (py + 3.609375) / 29.21875);
+        if (uv.x >= 0.002 && uv.x <= 0.998 && uv.y >= 0.002 && uv.y <= 0.998) {
+          raw = max(texture2D(uAoEast, uv).r, 0.45);
+        }
+      } else if (wn.x < -0.45) {
+        vec2 uv = vec2((pz + 3.0) / 34.0, (py + 3.609375) / 29.21875);
+        if (uv.x >= 0.002 && uv.x <= 0.998 && uv.y >= 0.002 && uv.y <= 0.998) {
+          raw = max(texture2D(uAoWest, uv).r, 0.45);
+        }
+      } else {
+        return 1.0;
+      }
+      return mix(1.0, raw, ${s});
+    }
+  `;
+}
+
+function attachBakedHouseAO(mat, mode, aoUniforms, strength) {
+  if (!mat || _maqAoAttached.get(mat) === mode) return;
+  _maqAoAttached.set(mat, mode);
+
+  const prevCompile = mat.onBeforeCompile;
+  mat.userData.onMaqClone = v => attachBakedHouseAO(v, mode, aoUniforms, strength);
+
+  // If this is a non-extLights cutaway clone, the cloned onBeforeCompile already wraps our AO patch.
+  if (!prevCompile?.__isMaqAO) {
+    const samplerGlsl = buildAoSamplerGlsl(mode, strength);
+    const wrapped = (sh, r) => {
+      if (prevCompile) prevCompile(sh, r);
+      Object.assign(sh.uniforms, aoUniforms);
+      if (sh.fragmentShader.includes('sampleMaqAO')) return;
+
+      sh.vertexShader = sh.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vMaqWorldPos;\nvarying vec3 vMaqWorldNorm;'
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vec4 maqWp = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            maqWp = instanceMatrix * maqWp;
+          #endif
+          maqWp = modelMatrix * maqWp;
+          vMaqWorldPos = maqWp.xyz;
+          vec3 maqN = objectNormal;
+          #ifdef USE_INSTANCING
+            maqN = mat3(instanceMatrix) * maqN;
+          #endif
+          vMaqWorldNorm = normalize(mat3(modelMatrix) * maqN);`
+        );
+
+      sh.fragmentShader = sh.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uMaqAoReady;
+          uniform sampler2D uAoGround;
+          uniform sampler2D uAoRoof;
+          uniform sampler2D uAoSouth;
+          uniform sampler2D uAoNorth;
+          uniform sampler2D uAoEast;
+          uniform sampler2D uAoWest;
+          varying vec3 vMaqWorldPos;
+          varying vec3 vMaqWorldNorm;
+          ${samplerGlsl}`
+        )
+        .replace(
+          '#include <aomap_fragment>',
+          `#include <aomap_fragment>
+          float maqCycleAO = sampleMaqAO();
+          reflectedLight.indirectDiffuse *= maqCycleAO;
+          reflectedLight.directDiffuse *= mix(1.0, maqCycleAO, 0.38);`
+        );
+    };
+    wrapped.__isMaqAO = true;
+    mat.onBeforeCompile = wrapped;
+  }
+
+  mat.customProgramCacheKey = () =>
+    'maqAO_' + mode + (mat.userData.extLights ? '_ext' : '') + (mat.clippingPlanes?.length ? '_clip' : '');
+  mat.needsUpdate = true;
+}
+
 function makeCloneTex(tex, rx, ry) {
   const c = tex.clone();
   c.repeat.set(rx, ry);
@@ -201,8 +354,27 @@ function makeCloneTex(tex, rx, ry) {
   return c;
 }
 
-function upgradeMaterials(tex, refs) {
-  // Let every material inherit scene.environment (the real studio HDRI) instead of renderer.js's 256x128 gradient
+let _epdmNoiseTex = null;
+function getEpdmNoiseTex() {
+  if (_epdmNoiseTex) return _epdmNoiseTex;
+  _epdmNoiseTex = makeCanvasTex(256, (g, s) => {
+    const rng = makeRng(909);
+    const img = g.createImageData(s, s);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 90 + Math.floor(rng() * 140);
+      img.data[i] = v;
+      img.data[i + 1] = v;
+      img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }, { repeat: true, srgb: false, aniso: 4 });
+  _epdmNoiseTex.repeat.set(20, 20);
+  return _epdmNoiseTex;
+}
+
+function upgradeMaterials(tex, refs, aoUniforms) {
+  // Let every material reflect the real studio HDRI via scene.environment
   for (const m of Object.values(MATS)) {
     if (m && m.envMap) {
       m.envMap = null;
@@ -210,171 +382,240 @@ function upgradeMaterials(tex, refs) {
     }
   }
 
-  // Pale cedar / Japanese cypress wing siding (vertical planks)
-  if (MATS.sidingWood && tex.cedarDiff) {
-    const m = MATS.sidingWood;
-    m.color.setHex(0xe5cfa9);
-    m.map = tex.cedarDiff;
-    m.normalMap = tex.cedarNor;
-    m.normalScale.set(0.65, 0.65);
-    m.roughnessMap = tex.cedarRough;
-    m.roughness = 0.85;
-    m.envMapIntensity = 0.72;
-    m.needsUpdate = true;
+  // Update shared Cycles AO uniforms as soon as bakes finish loading
+  if (tex.bakedAoGround && aoUniforms) {
+    aoUniforms.uAoGround.value = tex.bakedAoGround;
+    aoUniforms.uAoRoof.value = tex.bakedAoRoof;
+    aoUniforms.uAoSouth.value = tex.bakedAoSouth;
+    aoUniforms.uAoNorth.value = tex.bakedAoNorth;
+    aoUniforms.uAoEast.value = tex.bakedAoEast;
+    aoUniforms.uAoWest.value = tex.bakedAoWest;
+    aoUniforms.uMaqAoReady.value = 1.0;
   }
 
-  // Burgundy / oxblood vertical board-and-batten siding
-  if (MATS.siding && tex.sidingDiff) {
-    const m = MATS.siding;
-    m.color.setHex(0x6c2b21);
-    m.map = tex.sidingDiff;
-    m.normalMap = tex.sidingNor;
-    m.normalScale.set(0.75, 0.75);
-    m.roughnessMap = tex.sidingRough;
-    m.roughness = 0.86;
-    m.envMapIntensity = 0.62;
-    m.needsUpdate = true;
-  }
-
-  // Cedar exterior deck boards
-  if (MATS.deck && tex.cedarDiff) {
-    const m = MATS.deck;
-    m.color.setHex(0xc8a77f);
-    m.map = tex.cedarDiff;
-    m.normalMap = tex.cedarNor;
-    m.normalScale.set(0.55, 0.55);
-    m.roughnessMap = tex.cedarRough;
-    m.roughness = 0.82;
-    m.envMapIntensity = 0.60;
-    m.needsUpdate = true;
-  }
-
-  // Standing-seam metal roof & soffits catching real HDRI highlights
-  const seamBmp = makeCanvasTex(512, (g, s) => {
-    g.fillStyle = '#dcdcdc';
-    g.fillRect(0, 0, s, s);
-    const n = 3, w = s / n;
-    for (let i = 0; i < n; i++) {
-      const x = i * w;
-      g.fillStyle = '#363636';
-      g.fillRect(x, 0, 5, s);
-      g.fillStyle = '#ffffff';
-      g.fillRect(x + 5, 0, 5, s);
-    }
-  }, { srgb: false });
+  // Deep oxblood painted standing-seam metal roof & soffits + baked Cycles roof AO
   for (const name of ['roof', 'soffit']) {
     const m = MATS[name];
     if (!m) continue;
-    m.color.setHex(0x7a2a30);
-    m.bumpMap = seamBmp;
-    m.bumpScale = 0.028;
-    m.roughness = 0.34;
-    m.metalness = 0.42;
-    m.envMapIntensity = 1.25;
+    m.color.setHex(0x5c181f);
+    m.map = null;
+    m.bumpMap = null;
+    m.roughness = 0.38;
+    m.metalness = 0.28;
+    m.envMapIntensity = 0.80;
+    attachBakedHouseAO(m, 'roof', aoUniforms, 0.85);
     m.needsUpdate = true;
   }
 
-  // Matte EPDM flat roof membrane
+  // EPDM flat roof membrane with tactile felt micro-noise + roof AO
   if (MATS.membrane) {
-    MATS.membrane.color.setHex(0x2d2d2e);
-    MATS.membrane.roughness = 0.92;
-    MATS.membrane.envMapIntensity = 0.45;
-    MATS.membrane.needsUpdate = true;
+    const m = MATS.membrane;
+    m.color.setHex(0x323236);
+    m.bumpMap = getEpdmNoiseTex();
+    m.bumpScale = 0.014;
+    m.roughness = 0.88;
+    m.envMapIntensity = 0.42;
+    attachBakedHouseAO(m, 'roof', aoUniforms, 0.85);
+    m.needsUpdate = true;
   }
 
-  // Perimeter ballast gravel
-  if (MATS.gravel && tex.gravelDiff) {
-    MATS.gravel.color.setHex(0xbdb5a8);
-    MATS.gravel.map = tex.gravelDiff;
-    MATS.gravel.normalMap = tex.gravelNor;
-    MATS.gravel.normalScale.set(0.85, 0.85);
-    MATS.gravel.roughnessMap = tex.gravelRough;
-    MATS.gravel.roughness = 0.96;
-    MATS.gravel.envMapIntensity = 0.35;
-    MATS.gravel.needsUpdate = true;
+  // Oxblood board-and-batten siding + exterior wall AO
+  if (MATS.siding) {
+    const m = MATS.siding;
+    m.color.setHex(0x6a261f);
+    if (tex.sidingDiff) {
+      m.map = tex.sidingDiff;
+      m.normalMap = tex.sidingNor;
+      m.normalScale.set(0.75, 0.75);
+      m.roughnessMap = tex.sidingRough;
+    }
+    m.roughness = 0.82;
+    m.envMapIntensity = 0.55;
+    attachBakedHouseAO(m, 'wall', aoUniforms, 0.90);
+    m.needsUpdate = true;
   }
 
-  // Reflective dark acrylic glazing showing HDRI studio highlights + glowing interiors
+  // Pale natural blonde basswood/cedar wing siding + exterior wall AO
+  if (MATS.sidingWood) {
+    const m = MATS.sidingWood;
+    m.color.setHex(0xe6d2ad);
+    if (tex.cedarDiff) {
+      m.map = tex.cedarDiff;
+      m.normalMap = tex.cedarNor;
+      m.normalScale.set(0.55, 0.55);
+      m.roughnessMap = tex.cedarRough;
+    }
+    m.roughness = 0.76;
+    m.envMapIntensity = 0.65;
+    attachBakedHouseAO(m, 'wall', aoUniforms, 0.90);
+    m.needsUpdate = true;
+  }
+
+  // Warm cedar exterior deck (intentionally NO baked ground AO so deck boards stay clean under overhang)
+  if (MATS.deck) {
+    const m = MATS.deck;
+    m.color.setHex(0xcca97f);
+    if (tex.cedarDiff) {
+      m.map = tex.cedarDiff;
+      m.normalMap = tex.cedarNor;
+      m.normalScale.set(0.55, 0.55);
+      m.roughnessMap = tex.cedarRough;
+    }
+    m.roughness = 0.74;
+    m.envMapIntensity = 0.58;
+    m.needsUpdate = true;
+  }
+
+  // Dark anodized frames, steel & charcoal foundation/skirt
+  for (const name of ['frame', 'steel']) {
+    const m = MATS[name];
+    if (!m) continue;
+    m.color.setHex(0x232326);
+    m.roughness = 0.42;
+    m.metalness = 0.36;
+    m.envMapIntensity = 0.80;
+    m.needsUpdate = true;
+  }
+  for (const name of ['foundation', 'skirt']) {
+    const m = MATS[name];
+    if (!m) continue;
+    m.color.setHex(0x3c3c40);
+    m.roughness = 0.90;
+    m.envMapIntensity = 0.35;
+    attachBakedHouseAO(m, 'wall', aoUniforms, 0.90);
+    m.needsUpdate = true;
+  }
+  if (MATS.windowTrim) {
+    attachBakedHouseAO(MATS.windowTrim, 'wall', aoUniforms, 0.90);
+  }
+
+  // Reflective dark acrylic glazing showing HDRI studio highlights + warm interiors
   if (MATS.glass) {
-    MATS.glass.color.setHex(0x1d252b);
-    MATS.glass.roughness = 0.04;
-    MATS.glass.metalness = 0.16;
-    MATS.glass.opacity = 0.34;
-    MATS.glass.envMapIntensity = 2.35;
-    MATS.glass.needsUpdate = true;
+    const m = MATS.glass;
+    m.color.setHex(0x111a22);
+    m.roughness = 0.05;
+    m.metalness = 0.12;
+    m.opacity = 0.27;
+    m.envMapIntensity = 1.85;
+    m.needsUpdate = true;
+  }
+  if (MATS.waffleGlass) {
+    const m = MATS.waffleGlass;
+    m.color.setHex(0x1b242c);
+    m.roughness = 0.12;
+    m.metalness = 0.10;
+    m.opacity = 0.42;
+    m.envMapIntensity = 1.35;
+    m.needsUpdate = true;
   }
 
-  // Bluestone patio & carved stepping-stone slabs (tiled fine slate stone surface)
-  if (PATIO.brickMat && tex.slateDiff) {
-    PATIO.brickMat.color.setHex(0xf2f6fa);
-    PATIO.brickMat.map = makeCloneTex(tex.slateDiff, 0.42, 0.42);
-    PATIO.brickMat.normalMap = makeCloneTex(tex.slateNor, 0.42, 0.42);
-    PATIO.brickMat.normalScale.set(0.55, 0.55);
-    PATIO.brickMat.roughnessMap = makeCloneTex(tex.slateRough, 0.42, 0.42);
-    PATIO.brickMat.roughness = 0.78;
-    PATIO.brickMat.envMapIntensity = 0.55;
+  // Warm off-white interior chalk walls (keep pristine, no exterior AO)
+  if (MATS.chalk) {
+    MATS.chalk.color.setHex(0xede6da);
+    MATS.chalk.roughness = 0.92;
+    MATS.chalk.needsUpdate = true;
+  }
+
+  // Perimeter gravel bed + baked ground contact AO
+  if (MATS.gravel) {
+    const m = MATS.gravel;
+    m.color.setHex(0xcfc5b6);
+    if (tex.gravelDiff) {
+      m.map = tex.gravelDiff;
+      m.normalMap = tex.gravelNor;
+      m.normalScale.set(0.75, 0.75);
+      m.roughnessMap = tex.gravelRough;
+    }
+    m.roughness = 0.92;
+    m.envMapIntensity = 0.35;
+    attachBakedHouseAO(m, 'ground', aoUniforms, 0.82);
+    m.needsUpdate = true;
+  }
+
+  // Bluestone patio & carved stepping stones + baked ground AO
+  if (PATIO.brickMat) {
+    PATIO.brickMat.color.setHex(0x9ca8b8);
+    if (tex.slateDiff) {
+      PATIO.brickMat.map = makeCloneTex(tex.slateDiff, 0.44, 0.44);
+      PATIO.brickMat.normalMap = makeCloneTex(tex.slateNor, 0.44, 0.44);
+      PATIO.brickMat.normalScale.set(0.55, 0.55);
+      PATIO.brickMat.roughnessMap = makeCloneTex(tex.slateRough, 0.44, 0.44);
+    }
+    PATIO.brickMat.roughness = 0.76;
+    PATIO.brickMat.metalness = 0.0;
+    PATIO.brickMat.envMapIntensity = 0.52;
+    attachBakedHouseAO(PATIO.brickMat, 'ground', aoUniforms, 0.82);
     PATIO.brickMat.needsUpdate = true;
   }
-  if (PATIO.mortarMat && tex.gravelDiff) {
+  if (PATIO.mortarMat) {
     PATIO.mortarMat.color.setHex(0x88847c);
-    PATIO.mortarMat.map = makeCloneTex(tex.gravelDiff, 5, 3);
-    PATIO.mortarMat.normalMap = makeCloneTex(tex.gravelNor, 5, 3);
-    PATIO.mortarMat.normalScale.set(0.5, 0.5);
+    if (tex.gravelDiff) {
+      PATIO.mortarMat.map = makeCloneTex(tex.gravelDiff, 5, 3);
+      PATIO.mortarMat.normalMap = makeCloneTex(tex.gravelNor, 5, 3);
+      PATIO.mortarMat.normalScale.set(0.5, 0.5);
+    }
     PATIO.mortarMat.roughness = 0.95;
+    attachBakedHouseAO(PATIO.mortarMat, 'ground', aoUniforms, 0.82);
     PATIO.mortarMat.needsUpdate = true;
   }
   const stoneMesh = PLANTS.meshes && PLANTS.meshes[3];
-  if (stoneMesh?.material && tex.slateDiff) {
-    stoneMesh.material.color.setHex(0xd0d6dc);
-    stoneMesh.material.map = makeCloneTex(tex.slateDiff, 0.52, 0.28);
-    stoneMesh.material.normalMap = makeCloneTex(tex.slateNor, 0.52, 0.28);
-    stoneMesh.material.normalScale.set(0.65, 0.65);
-    stoneMesh.material.roughnessMap = makeCloneTex(tex.slateRough, 0.52, 0.28);
-    stoneMesh.material.roughness = 0.80;
-    stoneMesh.material.flatShading = false;
-    stoneMesh.material.envMapIntensity = 0.55;
-    stoneMesh.material.needsUpdate = true;
+  if (stoneMesh?.material) {
+    const sm = stoneMesh.material;
+    sm.color.setHex(0x7d8792);
+    if (tex.slateDiff) {
+      sm.map = makeCloneTex(tex.slateDiff, 0.52, 0.28);
+      sm.normalMap = makeCloneTex(tex.slateNor, 0.52, 0.28);
+      sm.normalScale.set(0.65, 0.65);
+      sm.roughnessMap = makeCloneTex(tex.slateRough, 0.52, 0.28);
+    }
+    sm.roughness = 0.74;
+    sm.flatShading = false;
+    sm.envMapIntensity = 0.52;
+    attachBakedHouseAO(sm, 'ground', aoUniforms, 0.82);
+    sm.needsUpdate = true;
   }
 
-  // Upgrade plinth, oak tray, tabletop, bark & boulders with loaded CC0 maps
+  // Plinth top (baked Cycles albedo + baked ground AO + tiled fine gravel normal grit)
   if (refs) {
-    const { plinthMat, plinthUniforms, trayMat, tableMat, barkMat, boulderMat } = refs;
-    if (plinthMat && tex.grassDiff) {
-      plinthMat.map = makeCloneTex(tex.grassDiff, 11, 9);
-      plinthMat.normalMap = makeCloneTex(tex.grassNor, 11, 9);
-      plinthMat.normalScale.set(0.75, 0.75);
-      plinthMat.roughnessMap = makeCloneTex(tex.grassRough, 11, 9);
-      plinthUniforms.uGravelMap.value = tex.gravelDiff;
-      plinthUniforms.uHasPbrMaps.value = 1.0;
+    const { plinthMat, trayMat, tableMat, barkMat, boulderMat } = refs;
+    if (plinthMat && tex.bakedPlinthDiff) {
+      plinthMat.color.setHex(0xffffff);
+      plinthMat.map = tex.bakedPlinthDiff;
+      plinthMat.aoMap = tex.bakedAoGround;
+      plinthMat.aoMapIntensity = 0.92;
+      plinthMat.normalMap = makeCloneTex(tex.gravelNor, 18, 14);
+      plinthMat.normalScale.set(0.45, 0.45);
+      plinthMat.roughness = 0.92;
       plinthMat.needsUpdate = true;
     }
     if (trayMat && tex.oakDiff) {
-      trayMat.color.setHex(0xdcb98f);
-      trayMat.map = makeCloneTex(tex.oakDiff, 2, 1);
-      trayMat.normalMap = makeCloneTex(tex.oakNor, 2, 1);
+      trayMat.color.setHex(0xd8b48a);
+      trayMat.map = makeCloneTex(tex.oakDiff, 2.2, 1.0);
+      trayMat.normalMap = makeCloneTex(tex.oakNor, 2.2, 1.0);
       trayMat.normalScale.set(0.45, 0.45);
-      trayMat.roughnessMap = makeCloneTex(tex.oakRough, 2, 1);
-      trayMat.roughness = 0.56;
+      trayMat.roughnessMap = makeCloneTex(tex.oakRough, 2.2, 1.0);
+      trayMat.roughness = 0.48;
+      trayMat.metalness = 0.04;
       trayMat.needsUpdate = true;
     }
     if (tableMat && tex.oakDiff) {
-      tableMat.color.setHex(0xe4d4bd);
-      tableMat.map = makeCloneTex(tex.oakDiff, 22, 22);
-      tableMat.normalMap = makeCloneTex(tex.oakNor, 22, 22);
+      tableMat.color.setHex(0xe5cca8);
+      tableMat.map = makeCloneTex(tex.oakDiff, 24, 24);
+      tableMat.normalMap = makeCloneTex(tex.oakNor, 24, 24);
       tableMat.normalScale.set(0.28, 0.28);
-      tableMat.roughnessMap = makeCloneTex(tex.oakRough, 22, 22);
-      tableMat.roughness = 0.72;
+      tableMat.roughnessMap = makeCloneTex(tex.oakRough, 24, 24);
+      tableMat.roughness = 0.62;
       tableMat.needsUpdate = true;
     }
     if (barkMat && tex.barkDiff) {
-      barkMat.color.setHex(0xb49f8b);
+      barkMat.color.setHex(0x7c6a5c);
       barkMat.map = tex.barkDiff;
       barkMat.normalMap = tex.barkNor;
       barkMat.normalScale.set(0.7, 0.7);
       barkMat.needsUpdate = true;
     }
     if (boulderMat && tex.slateDiff) {
-      boulderMat.color.setHex(0xa8a69e);
+      boulderMat.color.setHex(0x8c8a85);
       boulderMat.map = makeCloneTex(tex.slateDiff, 0.9, 0.9);
       boulderMat.normalMap = makeCloneTex(tex.slateNor, 0.9, 0.9);
       boulderMat.normalScale.set(0.8, 0.8);
@@ -384,6 +625,9 @@ function upgradeMaterials(tex, refs) {
   }
 }
 
+/* =====================================================================
+   3. STANDING SEAM ROOF RIBS + HIDE DEFAULT LOW-POLY LANDSCAPE
+   ===================================================================== */
 function buildStandingSeamRibs() {
   const ribGeos = [];
   const ribW = 0.052;
@@ -438,9 +682,6 @@ function buildStandingSeamRibs() {
   }
 }
 
-/* =====================================================================
-   3. SCULPTED MUSEUM PLINTH, BLENDED SOIL/AO SHADER, OAK TRAY & TABLETOP
-   ===================================================================== */
 function hideDefaultLandscape() {
   const terrain = LAND.getObjectByName('terrain');
   if (terrain) terrain.visible = false;
@@ -452,7 +693,7 @@ function hideDefaultLandscape() {
       child.visible = false;
     }
     if (gType === 'ShapeGeometry' && child.material?.isMeshBasicMaterial) child.visible = false;
-    // Hide the 4th bollard (parking/EV charger bollard at [73.5, 40.5]) so nothing floats outside x1=72
+    // Hide the 4th bollard (parking/EV charger bollard at [73.5, 40.5]) outside plinth x1=68
     if (child.isInstancedMesh && child.count === 6 && child !== PLANTS.meshes?.[2]) {
       const zMtx = new THREE.Matrix4().makeScale(0, 0, 0);
       child.setMatrixAt(3, zMtx);
@@ -469,7 +710,7 @@ function hideDefaultLandscape() {
   }
   if (PLANTS.boulders) PLANTS.boulders.visible = false;
 
-  // Hide boxy EV car and charger assembly in maquette mode for clean foreground architecture
+  // Hide EV car and charger assembly outside the tight display plinth
   if (CAR) {
     if (CAR.car) CAR.car.visible = false;
     if (CAR.cable) CAR.cable.visible = false;
@@ -479,263 +720,95 @@ function hideDefaultLandscape() {
     }
   }
 
-  // Strip simple default birch trunks & crowns inside PATIO.grp before batchGroupDeep runs
+  // Strip simple default birch trunks, crowns, alliums & patio cone grass inside PATIO.grp before batchGroupDeep runs
   if (PATIO.grp) {
+    const stripHexes = new Set([0xedebe4, 0xe0c04a, 0x8e6fc9, 0x5e7a3e]);
     for (const child of PATIO.grp.children.slice()) {
-      if (child.isMesh && child.material?.color?.getHex() === 0xEDEBE4) PATIO.grp.remove(child);
+      if (!child.isMesh) continue;
+      const hx = child.material?.color?.getHex?.();
+      if (child.material === PLANTS.grassMat || stripHexes.has(hx)) {
+        PATIO.grp.remove(child);
+      }
     }
   }
   if (PATIO.crowns) {
     for (const c of PATIO.crowns) if (c.parent) c.parent.remove(c);
   }
-}
 
-function buildMacroControlMap(aoProps = []) {
-  const S = 1024;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d');
-  const rnd = makeRng(241);
-
-  const toU = x => (x - PLINTH.x0) / (PLINTH.x1 - PLINTH.x0);
-  const toV = z => (z - PLINTH.z0) / (PLINTH.z1 - PLINTH.z0);
-  const px = x => toU(x) * S;
-  const py = z => toV(z) * S;
-  const sx = dx => (dx / (PLINTH.x1 - PLINTH.x0)) * S;
-  const sy = dz => (dz / (PLINTH.z1 - PLINTH.z0)) * S;
-
-  // Base fill: R=0 (grass/moss), G=128 (neutral tone), B=255 (full ambient illumination)
-  g.fillStyle = 'rgb(0,128,255)';
-  g.fillRect(0, 0, S, S);
-
-  // R-channel canvas: organic dirt/gravel clearing around house, patio & stepping-stone trail
-  const rC = document.createElement('canvas');
-  rC.width = rC.height = S;
-  const rg = rC.getContext('2d');
-  rg.fillStyle = '#000000';
-  rg.fillRect(0, 0, S, S);
-
-  const paintClearBlob = (wx, wz, rx, rz, rot = 0, str = 0.85) => {
-    rg.save();
-    rg.translate(px(wx), py(wz));
-    rg.rotate(rot);
-    rg.scale(sx(rx), sy(rz));
-    const gr = rg.createRadialGradient(0, 0, 0.25, 0, 0, 1);
-    gr.addColorStop(0, `rgba(255,255,255,${str})`);
-    gr.addColorStop(0.55, `rgba(255,255,255,${str * 0.58})`);
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    rg.fillStyle = gr;
-    rg.beginPath();
-    rg.arc(0, 0, 1, 0, Math.PI * 2);
-    rg.fill();
-    rg.restore();
-  };
-
-  paintClearBlob(23, 14, 34, 21, 0.05, 0.72); // Main house yard pad
-  paintClearBlob(PATIO_AT[0], PATIO_AT[1], 18, 13, 0.55, 0.78); // Patio apron
-  // Softly undulating footpath + meadow wear spots
-  const pathPts = [[20.5, 31], [28, 33], [38, 34], [50, 35.8], [62, 39.2], [70, 44]];
-  for (let i = 0; i < pathPts.length; i++) {
-    const [wx, wz] = pathPts[i];
-    paintClearBlob(wx, wz, 8.5, 6.2, 0.2, 0.65);
-  }
-  // Organic mottled edge erosion across whole clearing
-  for (let i = 0; i < 240; i++) {
-    const wx = PLINTH.x0 + rnd() * (PLINTH.x1 - PLINTH.x0);
-    const wz = PLINTH.z0 + rnd() * (PLINTH.z1 - PLINTH.z0);
-    const nearClear = Math.hypot((wx - 20) * 0.5, wz - 22) < 28 || Math.hypot(wx - PATIO_AT[0], wz - PATIO_AT[1]) < 22;
-    paintClearBlob(wx, wz, 3 + rnd() * 6, 2.5 + rnd() * 5, rnd() * 3, nearClear ? 0.42 : 0.16);
-  }
-
-  // G-channel canvas: warm straw vs cool olive moss variation
-  const gC = document.createElement('canvas');
-  gC.width = gC.height = S;
-  const gg = gC.getContext('2d');
-  gg.fillStyle = '#808080';
-  gg.fillRect(0, 0, S, S);
-  for (let i = 0; i < 260; i++) {
-    const cx = rnd() * S, cy = rnd() * S, rad = 24 + rnd() * 75;
-    const gr = gg.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad);
-    const v = i % 2 === 0 ? 225 : 42;
-    gr.addColorStop(0, `rgba(${v},${v},${v},0.26)`);
-    gr.addColorStop(1, 'rgba(128,128,128,0)');
-    gg.fillStyle = gr;
-    gg.beginPath();
-    gg.arc(cx, cy, rad, 0, Math.PI * 2);
-    gg.fill();
-  }
-
-  // B-channel canvas: crisp baked contact AO under house, patio, stepping stones, boulders, shrubs & trees
-  const bC = document.createElement('canvas');
-  bC.width = bC.height = S;
-  const bg = bC.getContext('2d');
-  bg.fillStyle = '#ffffff';
-  bg.fillRect(0, 0, S, S);
-
-  // Batch rectangular AO shapes onto a compact 256x256 offscreen canvas and upscale smoothly
-  const BS = 256;
-  const bSmall = document.createElement('canvas');
-  bSmall.width = bSmall.height = BS;
-  const bsg = bSmall.getContext('2d');
-  bsg.clearRect(0, 0, BS, BS);
-
-  const aoRect = (x0, z0, x1, z1, alpha) => {
-    bsg.fillStyle = `rgba(0,0,0,${alpha})`;
-    bsg.fillRect(toU(x0) * BS, toV(z0) * BS, (x1 - x0) / (PLINTH.x1 - PLINTH.x0) * BS, (z1 - z0) / (PLINTH.z1 - PLINTH.z0) * BS);
-  };
-  aoRect(-0.5, -0.5, 48.6, 17.5, 0.78);  // Main house
-  aoRect(-8.5, -0.5, -0.3, 17.5, 0.65);   // West deck
-  aoRect(1.5, 17.3, 17.5, 27.5, 0.72);    // Living wing
-  aoRect(17.3, 17.3, 24.2, 30.0, 0.64);   // Entry porch + steps
-
-  // Exact stepping stone AO from PLANTS.meshes[3] matrices
-  const stoneMesh = PLANTS.meshes && PLANTS.meshes[3];
-  if (stoneMesh && stoneMesh.isInstancedMesh) {
-    const tmpM = new THREE.Matrix4();
-    const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
-    const euler = new THREE.Euler();
-    for (let i = 0; i < stoneMesh.count; i++) {
-      stoneMesh.getMatrixAt(i, tmpM);
-      tmpM.decompose(pos, quat, scl);
-      euler.setFromQuaternion(quat);
-      bsg.save();
-      bsg.translate(toU(pos.x) * BS, toV(pos.z) * BS);
-      bsg.rotate(-euler.y);
-      bsg.fillStyle = 'rgba(0,0,0,0.72)';
-      const w = (2.7 * scl.x) / (PLINTH.x1 - PLINTH.x0) * BS;
-      const h = (1.35 * scl.z) / (PLINTH.z1 - PLINTH.z0) * BS;
-      bsg.fillRect(-w * 0.5, -h * 0.5, w, h);
-      bsg.restore();
+  // Soften firepit smoke sprites (replace square SpriteMaterial quads with soft radial puffs)
+  if (Array.isArray(smoke) && smoke.length) {
+    const smokePuffTex = makeCanvasTex(64, (g, s) => {
+      const gr = g.createRadialGradient(s * 0.5, s * 0.5, 0, s * 0.5, s * 0.5, s * 0.48);
+      gr.addColorStop(0.0, 'rgba(225,220,214,0.48)');
+      gr.addColorStop(0.45, 'rgba(225,220,214,0.18)');
+      gr.addColorStop(1.0, 'rgba(225,220,214,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    }, { repeat: false });
+    for (const sp of smoke) {
+      if (sp?.material) {
+        sp.material.map = smokePuffTex;
+        sp.material.transparent = true;
+        sp.material.depthWrite = false;
+        sp.material.needsUpdate = true;
+      }
     }
   }
 
-  bg.save();
-  bg.filter = 'blur(4px)';
-  bg.drawImage(bSmall, 0, 0, S, S);
-  bg.restore();
-
-  const paintRadialAO = (wx, wz, rx, rz, rot = 0, alpha = 0.5) => {
-    bg.save();
-    bg.translate(px(wx), py(wz));
-    bg.rotate(rot);
-    bg.scale(sx(rx), sy(rz));
-    const gr = bg.createRadialGradient(0, 0, 0.25, 0, 0, 1);
-    gr.addColorStop(0, `rgba(0,0,0,${alpha})`);
-    gr.addColorStop(0.6, `rgba(0,0,0,${alpha * 0.52})`);
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    bg.fillStyle = gr;
-    bg.beginPath();
-    bg.arc(0, 0, 1, 0, Math.PI * 2);
-    bg.fill();
-    bg.restore();
-  };
-
-  // Brick/bluestone patio perimeter AO
-  paintRadialAO(PATIO_AT[0], PATIO_AT[1], 13.4, 8.2, 0.55, 0.62);
-
-  // Contact AO under every boulder, shrub, birch cluster & tree base
-  for (const { x, z, rx, rz, alpha } of aoProps) {
-    paintRadialAO(x, z, rx * 1.35, (rz ?? rx) * 1.35, 0, alpha);
+  // Feather night bollard glow discs into a smooth Gaussian gradient
+  if (BOLLARD_HALOS?.material) {
+    const bollardGlowTex = makeCanvasTex(128, (g, s) => {
+      const gr = g.createRadialGradient(s * 0.5, s * 0.5, 0, s * 0.5, s * 0.5, s * 0.49);
+      gr.addColorStop(0.0, 'rgba(255,204,138,0.42)');
+      gr.addColorStop(0.35, 'rgba(255,204,138,0.16)');
+      gr.addColorStop(0.68, 'rgba(255,204,138,0.03)');
+      gr.addColorStop(0.94, 'rgba(255,204,138,0.0)');
+      gr.addColorStop(1.0, 'rgba(255,204,138,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    }, { repeat: false });
+    BOLLARD_HALOS.material.map?.dispose?.();
+    BOLLARD_HALOS.material.map = bollardGlowTex;
+    BOLLARD_HALOS.material.blending = THREE.NormalBlending;
+    BOLLARD_HALOS.material.opacity = 0.72;
+    BOLLARD_HALOS.material.needsUpdate = true;
   }
-
-  // Pack R, G, B cleanly into final linear control texture
-  const rD = rg.getImageData(0, 0, S, S).data;
-  const gD = gg.getImageData(0, 0, S, S).data;
-  const bD = bg.getImageData(0, 0, S, S).data;
-  const out = g.createImageData(S, S);
-  const od = out.data;
-  for (let i = 0; i < od.length; i += 4) {
-    od[i] = rD[i];
-    od[i + 1] = gD[i];
-    od[i + 2] = bD[i];
-    od[i + 3] = 255;
-  }
-  g.putImageData(out, 0, 0);
-
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.NoColorSpace;
-  map.anisotropy = 8;
-  return map;
 }
 
+/* =====================================================================
+   4. SCULPTED MUSEUM PLINTH, CHARCOAL SKIRT, OAK TRAY & STUDIO TABLE
+   ===================================================================== */
 function buildPlinthAndTable() {
   const { x0, x1, z0, z1, yBase, trayH, trayOut } = PLINTH;
   const W = x1 - x0, D = z1 - z0;
-  const nx = 96, nz = 76;
+  const nx = 88, nz = 70;
 
-  // 1. Sculpted topographic plinth top with blended CC0 grass/gravel + macro contact AO shader
+  // 1. Sculpted topographic plinth top with exact UVs matching Cycles baked_plinth_diff & baked_ao_ground
   const topGeo = new THREE.PlaneGeometry(W, D, nx, nz);
   topGeo.rotateX(-Math.PI / 2);
   topGeo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+
   const pos = topGeo.attributes.position;
+  const uvArr = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
-    pos.setY(i, plinthY(pos.getX(i), pos.getZ(i)));
+    const px = pos.getX(i);
+    const pz = pos.getZ(i);
+    pos.setY(i, plinthY(px, pz));
+    uvArr[i * 2] = (px - x0) / W;
+    uvArr[i * 2 + 1] = (z1 - pz) / D;
   }
+  const uvAttr = new THREE.BufferAttribute(uvArr, 2);
+  topGeo.setAttribute('uv', uvAttr);
+  topGeo.setAttribute('uv1', uvAttr.clone());
   topGeo.computeVertexNormals();
 
-  const fallbackTex = makeCanvasTex(64, (g, s) => {
-    g.fillStyle = '#8b7754';
-    g.fillRect(0, 0, s, s);
-  });
-  const plinthUniforms = {
-    uGravelMap: { value: fallbackTex },
-    uMacroMap: { value: fallbackTex },
-    uPlinthBounds: { value: new THREE.Vector4(x0, z0, W, D) },
-    uSeasonTint: { value: new THREE.Color(1, 1, 1) },
-    uHasPbrMaps: { value: 0.0 },
-  };
-
   const plinthMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: fallbackTex,
-    roughness: 0.94,
+    color: 0x7c7456, // warm olive-tan fallback until baked_plinth_diff.webp arrives
+    roughness: 0.92,
     metalness: 0.0,
-    envMapIntensity: 0.32,
+    envMapIntensity: 0.30,
   });
-  plinthMat.userData.extLights = true;
-  plinthMat.customProgramCacheKey = () => 'maquettePlinth';
-  plinthMat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, plinthUniforms);
-
-    // Chained exteriorLightsOnly behavior
-    let lightChunk = THREE.ShaderChunk.lights_fragment_begin
-      .replace('for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ )', 'for ( int i = 0; i < 0; i ++ )');
-    if (LITE) {
-      lightChunk = lightChunk.replace(
-        /(for \( int i = 0; i < NUM_SPOT_LIGHTS; i \+\+ \) \{)([\s\S]*?)(\n\t\})/,
-        '$1\n\t\t#if ( UNROLLED_LOOP_INDEX < 6 )\n$2\n\t\t#endif$3'
-      );
-    } else {
-      lightChunk = lightChunk.replace('for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ )', 'for ( int i = 0; i < NUM_SPOT_LIGHT_SHADOWS; i ++ )');
-    }
-
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform vec4 uPlinthBounds;\nvarying vec2 vWorldUv;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWorldUv = vec2((transformed.x - uPlinthBounds.x) / uPlinthBounds.z, 1.0 - (transformed.z - uPlinthBounds.y) / uPlinthBounds.w);`);
-
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform sampler2D uGravelMap;\nuniform sampler2D uMacroMap;\nuniform vec3 uSeasonTint;\nuniform float uHasPbrMaps;\nvarying vec2 vWorldUv;`)
-      .replace('#include <map_fragment>', `
-        #ifdef USE_MAP
-          vec4 grassCol1 = texture2D( map, vMapUv );
-          vec4 grassCol2 = texture2D( map, vMapUv * 0.43 + vec2(0.37, 0.61) );
-          vec3 grassMix = mix(grassCol1.rgb, grassCol2.rgb, 0.35);
-          vec3 gravelCol = texture2D( uGravelMap, vWorldUv * vec2(17.0, 14.0) ).rgb;
-          vec4 macro = texture2D( uMacroMap, vWorldUv );
-          vec3 seasonGrass = grassMix * mix(vec3(0.84, 0.79, 0.70), vec3(1.18, 1.08, 0.88), macro.g) * uSeasonTint;
-          vec3 dirtBase = gravelCol * vec3(0.95, 0.88, 0.78);
-          vec3 blended = mix(seasonGrass, dirtBase, macro.r * uHasPbrMaps);
-          diffuseColor.rgb *= blended;
-        #endif
-      `)
-      .replace('#include <aomap_fragment>', `
-        #include <aomap_fragment>
-        float contactAO = mix(0.24, 1.0, texture2D( uMacroMap, vWorldUv ).b);
-        reflectedLight.indirectDiffuse *= contactAO;
-        reflectedLight.directDiffuse *= mix(0.45, 1.0, texture2D( uMacroMap, vWorldUv ).b);
-      `)
-      .replace('#include <lights_fragment_begin>', lightChunk);
-  };
+  exteriorLightsOnly(plinthMat);
 
   const plinthTop = new THREE.Mesh(topGeo, plinthMat);
   plinthTop.receiveShadow = true;
@@ -743,7 +816,7 @@ function buildPlinthAndTable() {
   plinthTop.name = 'maquettePlinthTop';
   LAND.add(plinthTop);
 
-  // 2. Sculpted matte charcoal museum-board plinth edge walls
+  // 2. Sculpted matte charcoal museum-board plinth edge skirt
   const makeWall = (pts) => {
     const pArr = [], idx = [];
     for (let i = 0; i < pts.length; i++) {
@@ -768,8 +841,8 @@ function buildPlinthAndTable() {
   for (let i = 1; i <= nz; i++) sideSamples.push([x0, z0 + (D * i) / nz]);
 
   const sideMat = new THREE.MeshStandardMaterial({
-    color: 0x22201e,
-    roughness: 0.78,
+    color: 0x262423,
+    roughness: 0.74,
     metalness: 0.04,
     side: THREE.DoubleSide,
     envMapIntensity: 0.35,
@@ -782,14 +855,14 @@ function buildPlinthAndTable() {
 
   // 3. Natural warm oak museum display tray
   const trayMat = new THREE.MeshStandardMaterial({
-    color: 0xd4b288,
-    roughness: 0.56,
-    metalness: 0.0,
-    envMapIntensity: 0.60,
+    color: 0xd8b48a,
+    roughness: 0.48,
+    metalness: 0.04,
+    envMapIntensity: 0.58,
   });
   exteriorLightsOnly(trayMat);
   const trayY0 = yBase - trayH;
-  const trayY1 = yBase + 0.55;
+  const trayY1 = yBase + 0.45;
   const addTrayBar = (bx0, bx1, bz0, bz1) => {
     const g = new THREE.BoxGeometry(bx1 - bx0, trayY1 - trayY0, bz1 - bz0);
     g.translate((bx0 + bx1) / 2, (trayY0 + trayY1) / 2, (bz0 + bz1) / 2);
@@ -803,800 +876,743 @@ function buildPlinthAndTable() {
   addTrayBar(x0 - trayOut, x0, z0, z1);
   addTrayBar(x1, x1 + trayOut, z0, z1);
 
-  // 4. Warm natural wood studio gallery tabletop fading smoothly into studio backdrop
-  const tableAlpha = makeCanvasTex(256, (g, s) => {
-    g.fillStyle = '#000000';
-    g.fillRect(0, 0, s, s);
-    const gr = g.createRadialGradient(s * 0.5, s * 0.5, s * 0.28, s * 0.5, s * 0.5, s * 0.49);
-    gr.addColorStop(0, '#ffffff');
-    gr.addColorStop(0.55, '#d8d8d8');
-    gr.addColorStop(1, '#000000');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, s, s);
-  }, { repeat: false, srgb: false });
+  // 4. Warm sunlit studio oak workbench tabletop (fades smoothly into fog at far horizon)
   const tableMat = new THREE.MeshStandardMaterial({
-    color: 0xe4d4bd,
-    alphaMap: tableAlpha,
-    transparent: true,
-    roughness: 0.72,
+    color: 0xe5cca8,
+    roughness: 0.62,
     metalness: 0.0,
     envMapIntensity: 0.38,
   });
   exteriorLightsOnly(tableMat);
   const tableMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(W + 140, D + 120).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, trayY0, (z0 + z1) / 2),
+    new THREE.PlaneGeometry(440, 440).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, trayY0 - 0.02, (z0 + z1) / 2),
     tableMat
   );
   tableMesh.receiveShadow = true;
   LAND.add(tableMesh);
 
+  // Soft studio contact shadow plane directly beneath the oak tray
   const shTex = makeCanvasTex(256, (g, s) => {
     g.clearRect(0, 0, s, s);
     g.filter = 'blur(16px)';
-    g.fillStyle = 'rgba(20,16,12,0.52)';
+    g.fillStyle = 'rgba(20,16,12,0.46)';
     g.fillRect(26, 26, s - 52, s - 52);
   }, { repeat: false });
   const shMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(W + trayOut * 2 + 24, D + trayOut * 2 + 24)
+    new THREE.PlaneGeometry(W + trayOut * 2 + 22, D + trayOut * 2 + 22)
       .rotateX(-Math.PI / 2)
-      .translate((x0 + x1) / 2 + 2.2, trayY0 + 0.03, (z0 + z1) / 2 + 2.2),
+      .translate((x0 + x1) / 2 + 2.0, trayY0 + 0.01, (z0 + z1) / 2 + 2.0),
     new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false })
   );
   LAND.add(shMesh);
 
-  return { plinthMat, plinthUniforms, tableMat, sideMat, trayMat };
+  return { plinthMat, tableMat, sideMat, trayMat };
 }
 
 /* =====================================================================
-   4. AIRY BOTANICAL SCALE-MODEL TREES, SPRUCES, BIRCHES & WISPY GRASS
+   5. REAL 3D SCULPTED TREES, SPRUCES, BIRCHES, SHRUBS & STATIC GRASS
    ===================================================================== */
-function makeBotanicalFoliageTextures() {
-  // 1. Airy botanical leaf-sprig cluster (slender interior twigs + tiny elliptical leaves + sky gaps)
-  const leafSprigTex = makeCanvasTex(512, (g, s) => {
-    const rnd = makeRng(307);
-    g.clearRect(0, 0, s, s);
-
-    // Fine internal dark woody twigs branching out from lower-center
-    g.strokeStyle = 'rgb(74,62,52)';
-    g.lineCap = 'round';
-    const twigEnds = [];
-    for (let i = 0; i < 8; i++) {
-      const ang = -Math.PI * 0.5 + (i - 3.5) * 0.42 + (rnd() - 0.5) * 0.25;
-      const len = s * (0.24 + rnd() * 0.16);
-      const sx = s * 0.5 + (rnd() - 0.5) * 18;
-      const sy = s * 0.72 + (rnd() - 0.5) * 16;
-      const ex = sx + Math.cos(ang) * len;
-      const ey = sy + Math.sin(ang) * len;
-      g.lineWidth = 3.2;
-      g.beginPath();
-      g.moveTo(sx, sy);
-      g.quadraticCurveTo((sx + ex) * 0.5 + (rnd() - 0.5) * 18, (sy + ey) * 0.5 - 10, ex, ey);
-      g.stroke();
-      twigEnds.push([ex, ey], [(sx + ex) * 0.5, (sy + ey) * 0.5]);
-    }
-
-    // Sub-clusters of ~460 individual small pointed elliptical leaves around twig tips (zero opaque blob spheres)
-    for (let i = 0; i < 460; i++) {
-      const [cx, cy] = twigEnds[i % twigEnds.length];
-      const rad = Math.pow(rnd(), 0.7) * 54;
-      const a = rnd() * Math.PI * 2;
-      const lx = Math.max(14, Math.min(s - 14, cx + Math.cos(a) * rad));
-      const ly = Math.max(14, Math.min(s - 14, cy + Math.sin(a) * rad * 0.86));
-      const rx = 2.6 + rnd() * 3.0;
-      const ry = rx * (1.35 + rnd() * 0.65);
-      const rot = rnd() * Math.PI * 2;
-      const tipLight = 1 - Math.min(1, Math.hypot(lx - s * 0.5, ly - s * 0.5) / (s * 0.5));
-      const v = Math.max(138, Math.min(254, Math.round(168 + rnd() * 76 + (1 - tipLight) * 16)));
-      g.save();
-      g.translate(lx, ly);
-      g.rotate(rot);
-      g.fillStyle = `rgb(${v},${v},${v})`;
-      g.beginPath();
-      g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
-    }
-    bleedAlphaRGB(g, s, [205, 195, 175]);
-  }, { repeat: false });
-
-  // 2. Lush feathered spruce bough-frond alpha texture (base stem left -> tapering needle tip right)
-  const spruceFrondTex = makeCanvasTex(512, (g, s) => {
-    const rnd = makeRng(311);
-    g.clearRect(0, 0, s, s);
-
-    const drawNeedles = (x0, y0, x1, y1, widthPx, count) => {
-      const dx = x1 - x0, dy = y1 - y0, baseA = Math.atan2(dy, dx);
-      g.strokeStyle = 'rgb(96,86,68)';
-      g.lineWidth = Math.max(2.5, widthPx * 0.16);
-      g.beginPath();
-      g.moveTo(x0, y0);
-      g.lineTo(x1, y1);
-      g.stroke();
-
-      for (let i = 0; i < count; i++) {
-        const t = i / count;
-        const bx = x0 + dx * t, by = y0 + dy * t;
-        const nLen = widthPx * (0.48 + 0.60 * Math.sin(t * Math.PI * 0.88 + 0.15));
-        for (const sgn of [-1, 1]) {
-          const na = baseA + sgn * (0.42 + rnd() * 0.48);
-          const v = Math.round(176 + t * 52 + rnd() * 27);
-          g.strokeStyle = `rgb(${Math.min(255, v)},${Math.min(255, v + 10)},${Math.min(255, v)})`;
-          g.lineWidth = 3.2 + rnd() * 2.0;
-          g.lineCap = 'round';
-          g.beginPath();
-          g.moveTo(bx, by);
-          g.lineTo(bx + Math.cos(na) * nLen, by + Math.sin(na) * nLen);
-          g.stroke();
-        }
-      }
-    };
-
-    const cy = s * 0.5;
-    drawNeedles(10, cy, s - 12, cy, 62, 68);
-    for (let k = 0; k < 12; k++) {
-      const f = 0.05 + k * 0.075;
-      const sx = 16 + (s - 36) * f;
-      const span = (1 - f * 0.68) * (s * 0.39);
-      for (const sgn of [-1, 1]) {
-        const ex = sx + span * 0.85;
-        const ey = cy + sgn * span * (0.66 + rnd() * 0.25);
-        drawNeedles(sx, cy, ex, ey, 34 * (1 - f * 0.45), 26);
-      }
-    }
-    bleedAlphaRGB(g, s, [96, 134, 96]);
-  }, { repeat: false });
-
-  // 3. Fine wispy dry-meadow static-grass tuft texture
-  const grassTex = makeCanvasTex(256, (g, s) => {
-    const rnd = makeRng(317);
-    g.clearRect(0, 0, s, s);
-    for (let i = 0; i < 52; i++) {
-      const x0 = s * (0.30 + rnd() * 0.40);
-      const lean = (x0 - s * 0.5) * (1.05 + rnd() * 1.1) + (rnd() - 0.5) * 32;
-      const h = s * (0.40 + rnd() * 0.52);
-      const v = 205 + Math.round(rnd() * 50);
-      g.strokeStyle = `rgb(${v},${v},${v})`;
-      g.lineWidth = 2.0 + rnd() * 2.2;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(x0, s);
-      g.quadraticCurveTo(x0 + lean * 0.42, s - h * 0.55, x0 + lean, s - h);
-      g.stroke();
-    }
-    bleedAlphaRGB(g, s, [205, 185, 130]);
-  }, { repeat: false });
-
-  // 4. Crisp white birch bark texture with horizontal dark lenticels
-  const birchBark = makeCanvasTex(256, (g, s) => {
-    const rnd = makeRng(331);
-    g.fillStyle = '#eeeae2';
-    g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 60; i++) {
-      const v = 216 + Math.round(rnd() * 28);
-      g.fillStyle = `rgba(${v},${v - 4},${v - 10},0.35)`;
-      g.fillRect(0, rnd() * s, s, 2 + rnd() * 5);
-    }
-    for (let i = 0; i < 130; i++) {
-      g.fillStyle = `rgba(36,32,30,${0.4 + rnd() * 0.45})`;
-      g.fillRect(rnd() * s, rnd() * s, 8 + rnd() * 36, 1.4 + rnd() * 2.4);
-    }
-  });
-
-  return { leafSprigTex, spruceFrondTex, grassTex, birchBark };
+function prepBranchGeo(g) {
+  const res = g.index ? g.toNonIndexed() : g;
+  if (g.index) g.dispose();
+  if (!res.attributes.normal) res.computeVertexNormals();
+  if (!res.attributes.uv) {
+    const cnt = res.attributes.position.count;
+    res.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(cnt * 2), 2));
+  }
+  for (const k of Object.keys(res.attributes)) {
+    if (k !== 'position' && k !== 'normal' && k !== 'uv') res.deleteAttribute(k);
+  }
+  return res;
 }
 
-function buildScaleModelTreePrototypes() {
-  const rnd = makeRng(349);
+function addTaperedSegment(parts, p0, p1, r0, r1, segs = 5) {
+  const dir = new THREE.Vector3().subVectors(p1, p0);
+  const len = dir.length();
+  if (len < 1e-4) return;
+  const g = new THREE.CylinderGeometry(r1, r0, len, segs, 1, true);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  g.applyQuaternion(q);
+  g.translate((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, (p0.z + p1.z) * 0.5);
+  parts.push(prepBranchGeo(g));
+}
 
-  // Cupped 2x2 subdivided botanical card so cards never read as flat rigid squares
-  const makeBentCard = (w, h) => {
-    const g = new THREE.PlaneGeometry(w, h, 2, 2);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const vx = p.getX(i), vy = p.getY(i);
-      const bend = -((vx / (w * 0.5)) ** 2 + (vy / (h * 0.5)) ** 2) * (w * 0.14);
-      p.setZ(i, bend);
-    }
-    return g;
-  };
+function addSculptedCluster(parts, center, rad, rng, crownCenter, aoMin = 0.42, aoMax = 1.14, detail = 0, useOct = false) {
+  const raw = useOct ? new THREE.OctahedronGeometry(1.0, detail) : new THREE.IcosahedronGeometry(1.0, detail);
+  const g = raw.toNonIndexed();
+  raw.dispose();
 
-  // Deciduous airy branched tree prototype (trunk + 7 limbs + 16 twigs + ~42 spherical-normal leaf-sprig cards)
-  const makeDecidVariant = (variantSeed, cardCount = 42, scaleSpread = 1.0) => {
-    const vr = makeRng(variantSeed);
-    const trunkParts = [];
-    const cardParts = [];
+  const p = g.attributes.position;
+  const phaseA = rng() * Math.PI * 2;
+  const phaseB = rng() * Math.PI * 2;
+  const sx = 0.85 + rng() * 0.45;
+  const sy = 0.78 + rng() * 0.36;
+  const sz = 0.85 + rng() * 0.45;
+  const rotQ = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(rng() * Math.PI * 2, rng() * Math.PI * 2, rng() * Math.PI * 2)
+  );
+  const v = new THREE.Vector3();
+  const nAttr = new Float32Array(p.count * 3);
+  const cAttr = new Float32Array(p.count * 3);
+  const crownDir = new THREE.Vector3();
+  const vertDir = new THREE.Vector3();
 
-    const addSeg = (p0, p1, r0, r1) => {
-      const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
-      const dir = b.clone().sub(a), len = dir.length();
-      const g = new THREE.CylinderGeometry(r1, r0, len, 7);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
-      const mid = a.clone().add(b).multiplyScalar(0.5);
-      g.translate(mid.x, mid.y, mid.z);
-      trunkParts.push(g);
-    };
+  // Compute centroid height factor for organic vertical/radial ambient occlusion
+  const clusterJitter = 0.88 + rng() * 0.24;
+  const crDist = crownCenter ? center.distanceTo(crownCenter) : 0.2;
 
-    const splitY = 0.36 + vr() * 0.08;
-    addSeg([0, 0, 0], [0.015, splitY, 0.01], 0.036, 0.022);
+  for (let i = 0; i < p.count; i++) {
+    v.set(p.getX(i), p.getY(i), p.getZ(i));
+    vertDir.copy(v).normalize();
+    const w1 = Math.sin(v.x * 5.2 + phaseA) * Math.cos(v.z * 4.8 + phaseB);
+    const w2 = Math.cos(v.y * 6.4 - phaseA) * 0.35;
+    const bump = 0.66 + 0.52 * Math.max(0, Math.min(1, 0.5 + 0.45 * (w1 + w2)));
+    v.set(v.x * sx, v.y * sy, v.z * sz).multiplyScalar(rad * bump).applyQuaternion(rotQ).add(center);
+    p.setXYZ(i, v.x, v.y, v.z);
 
-    const clusterCenters = [];
-    const nBranches = 7;
-    for (let i = 0; i < nBranches; i++) {
-      const ang = (i / nBranches) * Math.PI * 2 + (vr() - 0.5) * 0.45;
-      const spread = (0.16 + vr() * 0.13) * scaleSpread;
-      const topY = 0.70 + vr() * 0.22;
-      const mx = Math.cos(ang) * spread * 0.55;
-      const mz = Math.sin(ang) * spread * 0.55;
-      const my = splitY + (topY - splitY) * 0.52;
-      addSeg([0, splitY, 0], [mx, my, mz], 0.017, 0.010);
-
-      const tx = Math.cos(ang) * spread;
-      const tz = Math.sin(ang) * spread;
-      addSeg([mx, my, mz], [tx, topY, tz], 0.010, 0.004);
-      clusterCenters.push([tx, topY, tz], [mx * 1.15, my + 0.08, mz * 1.15]);
-
-      // Forked secondary twig
-      const a2 = ang + (vr() < 0.5 ? 0.55 : -0.55);
-      const sx = mx + Math.cos(a2) * 0.11 * scaleSpread;
-      const sz = mz + Math.sin(a2) * 0.11 * scaleSpread;
-      const sy = topY - 0.03 + (vr() - 0.5) * 0.08;
-      addSeg([mx, my, mz], [sx, sy, sz], 0.008, 0.003);
-      clusterCenters.push([sx, sy, sz]);
-    }
-    addSeg([0, splitY, 0], [0.01, 0.90, -0.01], 0.018, 0.006);
-    clusterCenters.push([0, 0.92, 0], [0.04, 0.78, -0.04], [-0.04, 0.76, 0.05]);
-
-    const crownCenter = new THREE.Vector3(0, 0.72, 0);
-    const nDir = new THREE.Vector3();
-    for (let c = 0; c < cardCount; c++) {
-      const [bx, by, bz] = clusterCenters[c % clusterCenters.length];
-      const cw = (0.28 + vr() * 0.14) * scaleSpread;
-      const card = makeBentCard(cw, cw * (0.86 + vr() * 0.22));
-      card.rotateY(vr() * Math.PI * 2);
-      card.rotateX((vr() - 0.5) * 1.25);
-      card.rotateZ((vr() - 0.5) * 0.65);
-      const ox = bx + (vr() - 0.5) * 0.12 * scaleSpread;
-      const oy = by + (vr() - 0.45) * 0.09;
-      const oz = bz + (vr() - 0.5) * 0.12 * scaleSpread;
-      card.translate(ox, oy, oz);
-
-      const cp = card.attributes.position;
-      const cn = card.attributes.normal;
-      const cols = new Float32Array(cp.count * 3);
-      const v = new THREE.Vector3();
-      for (let vi = 0; vi < cp.count; vi++) {
-        v.fromBufferAttribute(cp, vi);
-        // Spherical volumetric crown normals so overlapping cards shade smoothly as one leafy volume
-        nDir.set(v.x - crownCenter.x, (v.y - crownCenter.y * 0.85) + 0.18, v.z - crownCenter.z).normalize();
-        cn.setXYZ(vi, nDir.x, nDir.y, nDir.z);
-        const rCenter = Math.hypot(v.x - crownCenter.x, (v.y - crownCenter.y) * 0.85, v.z - crownCenter.z);
-        const topLift = smoothstep(0.48, 1.02, v.y);
-        const ao = Math.max(0.48, Math.min(1.08, 0.54 + rCenter * 1.15 + topLift * 0.34));
-        cols[vi * 3] = cols[vi * 3 + 1] = cols[vi * 3 + 2] = ao;
-      }
-      card.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      cardParts.push(card);
+    if (crownCenter) {
+      crownDir.subVectors(v, crownCenter);
+      if (crownDir.lengthSq() > 1e-6) crownDir.normalize();
+      else crownDir.set(0, 1, 0);
+    } else {
+      crownDir.copy(vertDir).applyQuaternion(rotQ);
     }
 
-    const trunkGeo = mergeGeometries(trunkParts.map(g => (g.index ? g.toNonIndexed() : g)), false);
-    const cardGeo = mergeGeometries(cardParts, false);
-    for (const arr of [trunkParts, cardParts]) arr.forEach(g => g.dispose());
-    return { trunkGeo, cardGeo };
-  };
+    // Smooth spherical outward-blended normal + gentle skyward lift so clusters never look faceted
+    const nx = crownDir.x * 0.74 + vertDir.x * 0.26;
+    const ny = crownDir.y * 0.74 + vertDir.y * 0.26 + 0.25;
+    const nz = crownDir.z * 0.74 + vertDir.z * 0.26;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nAttr[i * 3] = nx / nLen;
+    nAttr[i * 3 + 1] = ny / nLen;
+    nAttr[i * 3 + 2] = nz / nLen;
 
-  // Lush scale-model spruce from central bark trunk + 74 overlapping pitched frond cards + dense inner needle core
-  const makeSpruceGeo = () => {
-    const frondParts = [];
-    const total = 74;
-    const v = new THREE.Vector3();
-    const nDir = new THREE.Vector3();
+    // Baked vertex AO + upper-crown sunlit warmth
+    const radialT = Math.min(1, crDist / 0.34);
+    const heightT = Math.max(0, Math.min(1, (v.y - (crownCenter ? crownCenter.y - 0.30 : 0.05)) / 0.58));
+    const ao = (aoMin + (aoMax - aoMin) * (0.58 * heightT + 0.42 * radialT)) * clusterJitter;
+    const shade = Math.max(0.32, Math.min(1.22, ao));
+    cAttr[i * 3] = shade;
+    cAttr[i * 3 + 1] = shade * (0.96 + 0.06 * heightT);
+    cAttr[i * 3 + 2] = shade * (0.90 + 0.10 * heightT);
+  }
 
-    // Inner needle-textured dark green core so zero hollow skeleton gaps show inside
-    const core = new THREE.ConeGeometry(0.18, 0.78, 9, 1).translate(0, 0.54, 0);
-    const cpCore = core.attributes.position;
-    const cCols = new Float32Array(cpCore.count * 3);
-    for (let vi = 0; vi < cpCore.count; vi++) {
-      const ao = 0.42 + smoothstep(0.15, 0.95, cpCore.getY(vi)) * 0.35;
-      cCols[vi * 3] = cCols[vi * 3 + 1] = cCols[vi * 3 + 2] = ao;
+  g.setAttribute('normal', new THREE.BufferAttribute(nAttr, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(cAttr, 3));
+  for (const k of Object.keys(g.attributes)) {
+    if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k);
+  }
+  parts.push(g);
+}
+
+function safeMergeAndDispose(parts) {
+  if (!parts.length) return null;
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  if (!merged) throw new Error('Maquette 3D landscape mergeGeometries failed due to mismatched attributes');
+  return merged;
+}
+
+function buildDecidTreePrototype(seed) {
+  const rng = makeRng(seed);
+  const barkParts = [];
+  const leafParts = [];
+
+  const splitY = 0.35 + (rng() - 0.5) * 0.06;
+  const midPt = new THREE.Vector3((rng() - 0.5) * 0.04, splitY, (rng() - 0.5) * 0.04);
+  addTaperedSegment(barkParts, new THREE.Vector3(0, 0, 0), midPt, 0.036, 0.020, 6);
+
+  const tips = [];
+  const nMain = 7;
+  for (let i = 0; i < nMain; i++) {
+    const ang = (i / nMain) * Math.PI * 2 + (rng() - 0.5) * 0.50;
+    const spread = 0.18 + rng() * 0.11;
+    const yTop = 0.68 + rng() * 0.24;
+    const bMid = new THREE.Vector3(
+      midPt.x + Math.cos(ang) * spread * 0.55,
+      midPt.y + (yTop - splitY) * 0.52,
+      midPt.z + Math.sin(ang) * spread * 0.55
+    );
+    const bEnd = new THREE.Vector3(Math.cos(ang) * spread, yTop, Math.sin(ang) * spread);
+    addTaperedSegment(barkParts, midPt, bMid, 0.017, 0.010, 5);
+    addTaperedSegment(barkParts, bMid, bEnd, 0.010, 0.004, 4);
+    tips.push(bEnd);
+
+    const sa = ang + (rng() < 0.5 ? -1 : 1) * (0.38 + rng() * 0.32);
+    const sr = spread * (0.72 + rng() * 0.36);
+    const sy = yTop - (0.04 + rng() * 0.10);
+    const sEnd = new THREE.Vector3(Math.cos(sa) * sr, sy, Math.sin(sa) * sr);
+    addTaperedSegment(barkParts, bMid, sEnd, 0.008, 0.003, 4);
+    tips.push(sEnd);
+  }
+
+  const leader = new THREE.Vector3((rng() - 0.5) * 0.05, 0.95, (rng() - 0.5) * 0.05);
+  addTaperedSegment(barkParts, midPt, leader, 0.016, 0.005, 5);
+  tips.push(leader);
+
+  const crownCenter = new THREE.Vector3(0, 0.69, 0);
+  for (const t of tips) {
+    for (let k = 0; k < 9; k++) {
+      const off = new THREE.Vector3(
+        (rng() - 0.5) * 0.20,
+        (rng() - 0.45) * 0.14,
+        (rng() - 0.5) * 0.20
+      );
+      const rad = 0.020 + rng() * 0.017;
+      addSculptedCluster(leafParts, t.clone().add(off), rad, rng, crownCenter, 0.38, 1.15, 0, false);
     }
-    core.setAttribute('color', new THREE.BufferAttribute(cCols, 3));
-    frondParts.push(core);
-
-    for (let i = 0; i < total; i++) {
-      const f = i / (total - 1);
-      const yBase = 0.13 + f * 0.84;
-      const ang = i * 2.39996 + (rnd() - 0.5) * 0.22;
-      const len = (0.37 * (1 - f * 0.80)) * (0.9 + rnd() * 0.2);
-      const wid = len * 1.12;
-
-      const g = new THREE.PlaneGeometry(len, wid, 3, 1);
-      const p = g.attributes.position;
-      const cols = new Float32Array(p.count * 3);
-      for (let vi = 0; vi < p.count; vi++) {
-        const tx = p.getX(vi) + len * 0.5;
-        const u = tx / (len || 1);
-        const py = p.getY(vi);
-        const droop = -0.18 * len * (u * u) - Math.abs(py) * 0.22;
-        p.setXYZ(vi, tx, droop, py);
-        const ao = 0.52 + u * 0.44 + f * 0.16;
-        cols[vi * 3] = cols[vi * 3 + 1] = cols[vi * 3 + 2] = Math.min(1.08, ao);
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      g.rotateX((rnd() - 0.5) * 0.42);
-      g.rotateZ(-0.28 + f * 0.14);
-      g.rotateY(ang);
-      g.translate(0, yBase, 0);
-
-      const np = g.attributes.position;
-      const nn = g.attributes.normal;
-      for (let vi = 0; vi < np.count; vi++) {
-        v.fromBufferAttribute(np, vi);
-        nDir.set(v.x, 0.22, v.z).normalize();
-        nn.setXYZ(vi, nDir.x, nDir.y, nDir.z);
-      }
-      frondParts.push(g);
-    }
-
-    for (let k = 0; k < 2; k++) {
-      const tip = new THREE.PlaneGeometry(0.11, 0.16).translate(0, 0.98, 0).rotateY(k * Math.PI * 0.5);
-      const cp = tip.attributes.position;
-      const cols = new Float32Array(cp.count * 3).fill(1.04);
-      tip.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      frondParts.push(tip);
-    }
-
-    const spruceGeo = mergeGeometries(frondParts, false);
-    frondParts.forEach(g => g.dispose());
-    const spruceTrunkGeo = new THREE.CylinderGeometry(0.012, 0.038, 0.92, 7).translate(0, 0.46, 0);
-    return { spruceGeo, spruceTrunkGeo };
-  };
-
-  // Rich 14-card airy leaf-sprig shrub geometry
-  const makeShrubGeo = () => {
-    const parts = [];
-    const nDir = new THREE.Vector3();
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + rnd() * 0.4;
-      const r = i < 4 ? 0.16 : 0.38 + rnd() * 0.18;
-      const cw = i < 4 ? 1.25 : 0.98 + rnd() * 0.28;
-      const g = makeBentCard(cw, cw * 0.85);
-      g.rotateY(a + rnd() * 0.6);
-      g.rotateX((rnd() - 0.5) * 1.15);
-      g.translate(Math.cos(a) * r, 0.44 + (i < 4 ? 0.18 : rnd() * 0.14), Math.sin(a) * r);
-      const gp = g.attributes.position, gn = g.attributes.normal;
-      const cols = new Float32Array(gp.count * 3);
-      for (let vi = 0; vi < gp.count; vi++) {
-        const vx = gp.getX(vi), vy = gp.getY(vi), vz = gp.getZ(vi);
-        nDir.set(vx, vy + 0.35, vz).normalize();
-        gn.setXYZ(vi, nDir.x, nDir.y, nDir.z);
-        const ao = Math.max(0.62, Math.min(1.08, 0.64 + vy * 0.62));
-        cols[vi * 3] = cols[vi * 3 + 1] = cols[vi * 3 + 2] = ao;
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      parts.push(g);
-    }
-    const geo = mergeGeometries(parts, false);
-    parts.forEach(g => g.dispose());
-    return geo;
-  };
-
-  // Wispy 3-plane crossed static-grass tuft with upward+outward normals (so tufts catch bright sunlight warmly!)
-  const makeGrassTuftGeo = () => {
-    const p1 = new THREE.PlaneGeometry(1.15, 0.90).translate(0, 0.43, 0);
-    const p2 = p1.clone().rotateY(Math.PI * 0.33);
-    const p3 = p1.clone().rotateY(Math.PI * 0.67);
-    const geo = mergeGeometries([p1, p2, p3], false);
-    p1.dispose(); p2.dispose(); p3.dispose();
-    const gp = geo.attributes.position;
-    const gn = geo.attributes.normal;
-    const cols = new Float32Array(gp.count * 3);
-    const nDir = new THREE.Vector3();
-    for (let vi = 0; vi < gp.count; vi++) {
-      const vx = gp.getX(vi), vy = gp.getY(vi), vz = gp.getZ(vi);
-      nDir.set(vx * 0.45, 0.92, vz * 0.45).normalize();
-      gn.setXYZ(vi, nDir.x, nDir.y, nDir.z);
-      const ao = 0.68 + smoothstep(0.0, 0.85, vy) * 0.40;
-      cols[vi * 3] = cols[vi * 3 + 1] = cols[vi * 3 + 2] = ao;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    return geo;
-  };
+  }
 
   return {
-    decidA: makeDecidVariant(353, 44, 1.0),
-    decidB: makeDecidVariant(367, 42, 0.96),
-    birchCrown: makeDecidVariant(379, 40, 0.88),
-    ...makeSpruceGeo(),
-    shrubGeo: makeShrubGeo(),
-    grassTuftGeo: makeGrassTuftGeo(),
+    barkGeo: safeMergeAndDispose(barkParts),
+    leafGeo: safeMergeAndDispose(leafParts),
   };
 }
 
-function keepUpwardFoliageNormals(m) {
-  if (!m) return;
-  m.userData.extLights = true;
-  m.customProgramCacheKey = () => 'extLightsFoliageUp';
-  m.onBeforeCompile = sh => {
-    let chunk = THREE.ShaderChunk.lights_fragment_begin
-      .replace('for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ )', 'for ( int i = 0; i < 0; i ++ )');
-    if (LITE) {
-      chunk = chunk.replace(
-        /(for \( int i = 0; i < NUM_SPOT_LIGHTS; i \+\+ \) \{)([\s\S]*?)(\n\t\})/,
-        '$1\n\t\t#if ( UNROLLED_LOOP_INDEX < 6 )\n$2\n\t\t#endif$3'
-      );
-    } else {
-      chunk = chunk.replace('for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ )', 'for ( int i = 0; i < NUM_SPOT_LIGHT_SHADOWS; i ++ )');
+function buildSprucePrototype(seed) {
+  const rng = makeRng(seed);
+  const barkParts = [];
+  const pineParts = [];
+
+  addTaperedSegment(barkParts, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.94, 0), 0.034, 0.008, 6);
+
+  const crownCenter = new THREE.Vector3(0, 0.52, 0);
+  const tiers = 10;
+  for (let t = 0; t < tiers; t++) {
+    const f = t / (tiers - 1);
+    const yT = 0.14 + f * 0.80;
+    const nBoughs = Math.max(4, Math.floor(8.0 - f * 4.2));
+    const rBough = (0.31 * (1.0 - f * 0.78)) * (0.92 + rng() * 0.16);
+    for (let b = 0; b < nBoughs; b++) {
+      const ang = (b / nBoughs) * Math.PI * 2 + t * 0.65 + (rng() - 0.5) * 0.35;
+      const pStart = new THREE.Vector3(0, yT, 0);
+      const pTip = new THREE.Vector3(Math.cos(ang) * rBough, yT - rBough * 0.24, Math.sin(ang) * rBough);
+      addTaperedSegment(barkParts, pStart, pTip, 0.007, 0.002, 4);
+
+      const steps = rBough > 0.16 ? 3 : 2;
+      for (let s = 1; s <= steps; s++) {
+        const u = s / steps;
+        const pt = pStart.clone().lerp(pTip, u);
+        pt.y += (rng() - 0.5) * 0.015;
+        const cRad = (0.036 + rng() * 0.020) * (1.0 - f * 0.42) * (1.14 - u * 0.30);
+        addSculptedCluster(pineParts, pt, cRad, rng, crownCenter, 0.40, 1.06, 0, true);
+        if (u > 0.45) {
+          for (const sideSgn of [-1, 1]) {
+            const sa = ang + sideSgn * 0.36;
+            const sp = new THREE.Vector3(
+              pt.x + Math.cos(sa) * cRad * 1.15,
+              pt.y - 0.005,
+              pt.z + Math.sin(sa) * cRad * 1.15
+            );
+            addSculptedCluster(pineParts, sp, cRad * 0.85, rng, crownCenter, 0.42, 1.08, 0, true);
+          }
+        }
+      }
     }
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lights_fragment_begin>', chunk)
-      .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;');
+  }
+  addSculptedCluster(pineParts, new THREE.Vector3(0, 0.97, 0), 0.042, rng, crownCenter, 0.65, 1.10, 0, true);
+
+  return {
+    barkGeo: safeMergeAndDispose(barkParts),
+    pineGeo: safeMergeAndDispose(pineParts),
   };
-  m.needsUpdate = true;
 }
 
-function buildHandcraftedLandscape(plinthData) {
-  const tex = makeBotanicalFoliageTextures();
-  const protos = buildScaleModelTreePrototypes();
-  const rnd = makeRng(401);
+function buildShrubPrototype(seed) {
+  const rng = makeRng(seed);
+  const parts = [];
+  const center = new THREE.Vector3(0, 0.18, 0);
+  for (let i = 0; i < 24; i++) {
+    const a = rng() * Math.PI * 2;
+    const rr = Math.pow(rng(), 0.7) * 0.36;
+    const cy = 0.06 + rng() * 0.25;
+    addSculptedCluster(
+      parts,
+      new THREE.Vector3(Math.cos(a) * rr, cy, Math.sin(a) * rr),
+      0.080 + rng() * 0.055,
+      rng,
+      center,
+      0.45,
+      1.08,
+      0,
+      true
+    );
+  }
+  return safeMergeAndDispose(parts);
+}
 
+function buildGrassTuftPrototype(seed) {
+  const rng = makeRng(seed);
+  const nBlades = 13;
+  const pArr = [];
+  const nArr = [];
+  const cArr = [];
+
+  const pushTri = (a, b, c, ca, cb, cc) => {
+    const ab = new THREE.Vector3().subVectors(b, a);
+    const ac = new THREE.Vector3().subVectors(c, a);
+    const fn = new THREE.Vector3().crossVectors(ab, ac);
+    if (fn.lengthSq() > 1e-10) fn.normalize();
+    else fn.set(0, 1, 0);
+    // Bias vertex normals skyward so miniature grass reads soft and blends cleanly into turf
+    const nx = fn.x * 0.38;
+    const ny = fn.y * 0.38 + 0.62;
+    const nz = fn.z * 0.38;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    const ux = nx / nl, uy = ny / nl, uz = nz / nl;
+
+    pArr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    nArr.push(ux, uy, uz, ux, uy, uz, ux, uy, uz);
+    cArr.push(...ca, ...cb, ...cc);
+  };
+
+  // Warm earthy olive-straw palette matching Blender static flock (avoid pale cream spikes)
+  const cBase = [0.22, 0.18, 0.09];
+  const cMid = [0.42, 0.34, 0.16];
+  const cTip = [0.58, 0.46, 0.22];
+
+  for (let i = 0; i < nBlades; i++) {
+    const a = (i / nBlades) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+    const r0 = rng() * 0.20;
+    const h = 0.72 + rng() * 0.70;
+    const lean = 0.22 + rng() * 0.46;
+    const w = 0.024 + rng() * 0.014;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const px = -dz * w, pz = dx * w;
+
+    const bL = new THREE.Vector3(dx * r0 - px, 0, dz * r0 - pz);
+    const bR = new THREE.Vector3(dx * r0 + px, 0, dz * r0 + pz);
+    const mR = new THREE.Vector3(dx * (r0 + lean * 0.44) + px * 0.55, h * 0.56, dz * (r0 + lean * 0.44) + pz * 0.55);
+    const mL = new THREE.Vector3(dx * (r0 + lean * 0.44) - px * 0.55, h * 0.56, dz * (r0 + lean * 0.44) - pz * 0.55);
+    const tip = new THREE.Vector3(dx * (r0 + lean), h, dz * (r0 + lean));
+
+    const tint = 0.85 + rng() * 0.28;
+    const tBase = cBase.map(v => v * tint);
+    const tMid = cMid.map(v => v * tint);
+    const tTip = cTip.map(v => v * tint);
+
+    pushTri(bL, bR, mR, tBase, tBase, tMid);
+    pushTri(bL, mR, mL, tBase, tMid, tMid);
+    pushTri(mL, mR, tip, tMid, tMid, tTip);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pArr, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nArr, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cArr, 3));
+  return geo;
+}
+
+function buildHandcraftedLandscape() {
+  const rng = makeRng(707);
+
+  // Materials
   const barkMat = new THREE.MeshStandardMaterial({
-    color: 0x5c4e41,
-    roughness: 0.94,
-    envMapIntensity: 0.25,
-  });
-  const cardMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: tex.leafSprigTex,
-    alphaTest: 0.44,
-    side: THREE.DoubleSide,
-    vertexColors: true,
-    roughness: 0.88,
-    metalness: 0.0,
-    envMapIntensity: 0.45,
-  });
-  const cardDepthMat = new THREE.MeshDepthMaterial({
-    depthPacking: THREE.RGBADepthPacking,
-    map: tex.leafSprigTex,
-    alphaTest: 0.44,
-  });
-  const spruceMat = new THREE.MeshStandardMaterial({
-    color: 0x3b633f,
-    map: tex.spruceFrondTex,
-    alphaTest: 0.38,
-    side: THREE.DoubleSide,
-    vertexColors: true,
-    roughness: 0.90,
-    metalness: 0.0,
-    envMapIntensity: 0.35,
-  });
-  const spruceDepthMat = new THREE.MeshDepthMaterial({
-    depthPacking: THREE.RGBADepthPacking,
-    map: tex.spruceFrondTex,
-    alphaTest: 0.38,
-  });
-  const shrubMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: tex.leafSprigTex,
-    alphaTest: 0.45,
-    side: THREE.DoubleSide,
-    vertexColors: true,
-    roughness: 0.90,
-    envMapIntensity: 0.38,
-  });
-  const grassTuftMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: tex.grassTex,
-    alphaTest: 0.34,
-    side: THREE.DoubleSide,
-    vertexColors: true,
+    color: 0x7c6a5c,
     roughness: 0.92,
-    envMapIntensity: 0.35,
+    metalness: 0.0,
+    envMapIntensity: 0.28,
   });
   exteriorLightsOnly(barkMat);
-  for (const m of [cardMat, spruceMat, shrubMat, grassTuftMat]) keepUpwardFoliageNormals(m);
 
-  // 1. Place airy scale-model trees inside the tighter plinth margins
-  const treeSpots = [];
-  const tooClose = (x, z, list, minD) => list.some(p => Math.hypot(p.x - x, p.z - z) < minD);
-  const heroBorder = [
-    // North woodland ridge behind house
-    [-25, -14, 31, false], [-15, -17, 36, true], [-4, -15, 30, false], [8, -17, 36, false],
-    [20, -15, 32, true], [31, -17, 35, false], [43, -15, 33, false], [55, -14, 31, true], [65, -15, 34, false],
-    [-29, -6, 32, false], [-19, -9, 29, true], [-9, -11, 30, false], [4, -11, 28, false],
-    [16, -9, 29, false], [28, -10, 27, false], [40, -10, 30, true], [51, -9, 28, false], [61, -9, 32, false],
-    // West flank behind patio
-    [-29, 5, 31, false], [-25, 16, 28, true], [-30, 27, 32, false], [-28, 39, 29, false],
-    // East flank (kept north of south-east cutaway/hero corridor so east gable stays clean)
-    [59, -2, 29, false], [67, 2, 33, true], [64, 12, 27, false], [66, 18, 28, true],
-  ];
-  for (const [x, z, h, pine] of heroBorder) {
-    if (x < PLINTH.x0 + 3.5 || x > PLINTH.x1 - 3.5 || z < PLINTH.z0 + 3.5 || z > PLINTH.z1 - 3.5) continue;
-    treeSpots.push({ x, z, y: plinthY(x, z) - 0.15, h: h * (0.92 + rnd() * 0.18), pine, k: rnd(), variant: rnd() < 0.5 ? 0 : 1 });
-  }
-  for (let i = 0; i < 90 && treeSpots.length < 36; i++) {
-    const x = PLINTH.x0 + 4 + rnd() * (PLINTH.x1 - PLINTH.x0 - 8);
-    const z = PLINTH.z0 + 4 + rnd() * 19;
-    if (x > -8 && x < 54 && z > -7 && z < 24) continue;
-    if (tooClose(x, z, treeSpots, 8.6)) continue;
-    treeSpots.push({ x, z, y: plinthY(x, z) - 0.15, h: 25 + rnd() * 12, pine: rnd() < 0.25, k: rnd(), variant: i % 2 });
-  }
-
-  const decidA = treeSpots.filter(t => !t.pine && t.variant === 0);
-  const decidB = treeSpots.filter(t => !t.pine && t.variant === 1);
-  const pines = treeSpots.filter(t => t.pine);
-
-  const inst = (geo, mat, count, cast = true, depthMat = null) => {
-    const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
-    m.castShadow = cast;
-    m.receiveShadow = true;
-    if (depthMat) m.customDepthMaterial = depthMat;
-    m.count = count;
-    LAND.add(m);
-    return m;
-  };
-
-  const mTrA = inst(protos.decidA.trunkGeo, barkMat, decidA.length);
-  const mCdA = inst(protos.decidA.cardGeo, cardMat, decidA.length, true, cardDepthMat);
-
-  const mTrB = inst(protos.decidB.trunkGeo, barkMat, decidB.length);
-  const mCdB = inst(protos.decidB.cardGeo, cardMat, decidB.length, true, cardDepthMat);
-
-  const mPineTr = inst(protos.spruceTrunkGeo, barkMat, pines.length);
-  const mPine = inst(protos.spruceGeo, spruceMat, pines.length, true, spruceDepthMat);
-
-  const dummy = new THREE.Object3D();
-  const placeDecid = (list, mTr, mCd) => {
-    list.forEach((t, i) => {
-      const w = t.h * (0.72 + t.k * 0.25);
-      dummy.position.set(t.x, t.y, t.z);
-      dummy.rotation.set((rnd() - 0.5) * 0.04, t.k * Math.PI * 2, (rnd() - 0.5) * 0.04);
-      dummy.scale.set(w, t.h, w);
-      dummy.updateMatrix();
-      mTr.setMatrixAt(i, dummy.matrix);
-      mCd.setMatrixAt(i, dummy.matrix);
-    });
-  };
-  placeDecid(decidA, mTrA, mCdA);
-  placeDecid(decidB, mTrB, mCdB);
-
-  pines.forEach((t, i) => {
-    const w = t.h * (0.60 + t.k * 0.20);
-    dummy.position.set(t.x, t.y, t.z);
-    dummy.rotation.set(0, t.k * Math.PI * 2, 0);
-    dummy.scale.set(w, t.h * 1.05, w);
-    dummy.updateMatrix();
-    mPineTr.setMatrixAt(i, dummy.matrix);
-    mPine.setMatrixAt(i, dummy.matrix);
+  const birchBarkTex = makeCanvasTex(256, (g, s) => {
+    const r = makeRng(212);
+    g.fillStyle = '#ddd8ce';
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 65; i++) {
+      const y = r() * s;
+      const x = r() * s;
+      const w = 10 + r() * 34;
+      g.fillStyle = i % 3 === 0 ? 'rgba(38,34,30,0.68)' : 'rgba(92,86,78,0.34)';
+      g.fillRect(x, y, w, 2 + r() * 2);
+    }
   });
-
-  // 2. Hero delicate multi-stem white patio birches with airy golden crowns
   const birchBarkMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    map: tex.birchBark,
-    roughness: 0.85,
-    envMapIntensity: 0.28,
+    map: birchBarkTex,
+    roughness: 0.78,
+    metalness: 0.0,
+    envMapIntensity: 0.35,
   });
   exteriorLightsOnly(birchBarkMat);
 
-  const birchCrowns = [];
-  const birchDefs = [
-    { bx: -9.6, bz: -5.6, stems: 3, hBase: 21, crScale: 19.5, crY: 16.5 },
-    { bx: -11.4, bz: 3.6, stems: 2, hBase: 17.5, crScale: 15.5, crY: 13.8 },
-  ];
-  const addBirchLimb = (p0, p1, r0, r1) => {
-    const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
-    const dir = b.clone().sub(a), len = dir.length();
-    const g = new THREE.CylinderGeometry(r1, r0, len, 7);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    g.translate(mid.x, mid.y, mid.z);
-    const m = new THREE.Mesh(g, birchBarkMat);
-    m.castShadow = m.receiveShadow = true;
-    PATIO.grp.add(m);
+  const applyFlockGrain = (mat, scale, amp) => {
+    const prevOBC = mat.onBeforeCompile;
+    const prevKeyFn = mat.customProgramCacheKey;
+    mat.onBeforeCompile = (shader, renderer) => {
+      if (prevOBC) prevOBC(shader, renderer);
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vFlockWp;'
+        )
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+vec4 flockWp = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  flockWp = instanceMatrix * flockWp;
+#endif
+vFlockWp = (modelMatrix * flockWp).xyz;`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vFlockWp;'
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+vec3 fp1 = vFlockWp * ${scale.toFixed(2)};
+vec3 fp2 = vFlockWp * ${(scale * 2.37).toFixed(2)} + vec3(1.7, 3.1, 2.3);
+float n1 = (sin(fp1.x + cos(fp1.y * 1.31)) * cos(fp1.z + sin(fp1.x * 1.17)) + sin(fp1.y * 1.23 - fp1.z * 1.09)) * 0.5;
+float n2 = (cos(fp2.x * 1.13 + sin(fp2.z)) * sin(fp2.y * 1.27 - cos(fp2.x)) + cos(fp2.z * 0.97 + fp2.x * 1.11)) * 0.5;
+float flockGrain = 1.0 + (${amp.toFixed(3)}) * (0.58 * n1 + 0.42 * n2);
+diffuseColor.rgb *= clamp(flockGrain, 0.72, 1.28);`
+        );
+    };
+    mat.customProgramCacheKey = () =>
+      `${prevKeyFn ? prevKeyFn() + '_' : ''}flock_${scale}_${amp}${mat.userData?.extLights ? '_ext' : ''}`;
+    mat.needsUpdate = true;
   };
-  for (const bd of birchDefs) {
-    for (let k = 0; k < bd.stems; k++) {
-      const lean = (k - (bd.stems - 1) / 2) * 0.14;
-      const h = bd.hBase + k * 2.1;
-      const sx = bd.bx + (k - 0.5) * 0.52;
-      const sz = bd.bz + (k % 2) * 0.42;
-      const topX = sx - Math.sin(lean) * h;
-      const topY = Math.cos(lean) * h;
-      addBirchLimb([sx, 0, sz], [topX, topY * 0.72, sz], 0.18, 0.10);
-      addBirchLimb([topX, topY * 0.72, sz], [topX - Math.sin(lean) * 2.3, topY, sz + (k - 1) * 0.7], 0.10, 0.04);
-      addBirchLimb([topX, topY * 0.70, sz], [topX + 1.9, topY * 0.94, sz - 1.5], 0.065, 0.022);
-      addBirchLimb([topX, topY * 0.76, sz], [topX - 1.7, topY * 0.96, sz + 1.7], 0.055, 0.020);
-    }
-    const crownGrp = new THREE.Group();
-    crownGrp.position.set(bd.bx, bd.crY - 9.2, bd.bz);
-    crownGrp.scale.set(bd.crScale, bd.crScale * 0.90, bd.crScale);
-    const cd = new THREE.Mesh(protos.birchCrown.cardGeo, cardMat.clone());
-    cd.castShadow = true;
-    cd.receiveShadow = true;
-    cd.customDepthMaterial = cardDepthMat;
-    cd.userData.noMerge = true;
-    crownGrp.add(cd);
-    PATIO.grp.add(crownGrp);
-    birchCrowns.push({ grp: crownGrp, cdMat: cd.material });
-  }
-  PATIO.crowns.length = 0;
 
-  // 3. Textured sculpted garden boulders
+  const decidLeafMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.90,
+    metalness: 0.0,
+    envMapIntensity: 0.28,
+  });
+  exteriorLightsOnly(decidLeafMat);
+  applyFlockGrain(decidLeafMat, 14.0, 0.20);
+
+  const pineMat = new THREE.MeshStandardMaterial({
+    color: 0x224621,
+    vertexColors: true,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.25,
+  });
+  exteriorLightsOnly(pineMat);
+  applyFlockGrain(pineMat, 18.0, 0.16);
+
+  const birchLeafMat = new THREE.MeshStandardMaterial({
+    color: 0xe0aa2c,
+    vertexColors: true,
+    roughness: 0.84,
+    metalness: 0.0,
+    envMapIntensity: 0.30,
+  });
+  exteriorLightsOnly(birchLeafMat);
+
+  const shrubMat = new THREE.MeshStandardMaterial({
+    color: 0x2b5024,
+    vertexColors: true,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.25,
+  });
+  exteriorLightsOnly(shrubMat);
+  applyFlockGrain(shrubMat, 18.0, 0.16);
+
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.86,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.26,
+  });
+  exteriorLightsOnly(grassMat);
+
+  const alliumStemMat = new THREE.MeshStandardMaterial({ color: 0x3b5c2b, roughness: 0.84 });
+  const alliumBloomMat = new THREE.MeshStandardMaterial({ color: 0x6c48ad, vertexColors: true, roughness: 0.76 });
+  exteriorLightsOnly(alliumStemMat);
+  exteriorLightsOnly(alliumBloomMat);
+
+  // 1. Exact hero tree positions ported from render_blender_maquette.py:952-959
+  const heroTrees = [
+    [-28, -14, 28, false], [-15, -16, 34, true], [-3, -15, 29, false], [9, -17, 34, false],
+    [21, -15, 31, true], [32, -17, 33, false], [44, -15, 31, false], [55, -14, 30, true], [64, -14, 31, false],
+    [-29, -4, 29, false], [-19, -9, 27, true], [-8, -11, 28, false], [4, -11, 26, false],
+    [16, -9, 27, false], [28, -10, 26, false], [40, -10, 29, true], [51, -9, 26, false], [60, -8, 29, false],
+    [-29, 7, 28, false], [-25, 16, 26, true], [-29, 27, 29, false], [-28, 38, 26, false],
+    [59, -1, 27, false], [64, 4, 31, true], [63, 14, 26, false], [64, 21, 24, false],
+  ];
+
+  const decidProtos = [buildDecidTreePrototype(101), buildDecidTreePrototype(202)];
+  const spruceProto = buildSprucePrototype(404);
+
+  const decidLists = [[], []];
+  const pineList = [];
+  heroTrees.forEach(([px, pz, hFt, isPine], idx) => {
+    const py = plinthY(px, pz) - 0.14;
+    const h = hFt * (0.92 + rng() * 0.16);
+    const w = h * (isPine ? 0.64 : (0.78 + rng() * 0.18));
+    const item = {
+      x: px,
+      y: py,
+      z: pz,
+      w,
+      h,
+      ry: rng() * Math.PI * 2,
+      rx: (rng() - 0.5) * 0.045,
+      rz: (rng() - 0.5) * 0.045,
+      toneVar: 0.90 + rng() * 0.20,
+      seedIdx: idx,
+    };
+    if (isPine) pineList.push(item);
+    else decidLists[idx % 2].push(item);
+  });
+
+  const dummy = new THREE.Object3D();
+  const decidInsts = decidProtos.map((proto, pIdx) => {
+    const list = decidLists[pIdx];
+    const barkInst = new THREE.InstancedMesh(proto.barkGeo, barkMat, list.length);
+    const leafInst = new THREE.InstancedMesh(proto.leafGeo, decidLeafMat, list.length);
+    barkInst.castShadow = true;
+    barkInst.receiveShadow = true;
+    leafInst.castShadow = true;
+    leafInst.receiveShadow = true;
+
+    list.forEach((t, i) => {
+      dummy.position.set(t.x, t.y, t.z);
+      dummy.rotation.set(t.rx, t.ry, t.rz);
+      dummy.scale.set(t.w, t.h, t.w);
+      dummy.updateMatrix();
+      barkInst.setMatrixAt(i, dummy.matrix);
+      leafInst.setMatrixAt(i, dummy.matrix);
+    });
+    barkInst.instanceMatrix.needsUpdate = true;
+    leafInst.instanceMatrix.needsUpdate = true;
+    LAND.add(barkInst, leafInst);
+    return { barkInst, leafInst, list };
+  });
+
+  const spruceBarkInst = new THREE.InstancedMesh(spruceProto.barkGeo, barkMat, pineList.length);
+  const sprucePineInst = new THREE.InstancedMesh(spruceProto.pineGeo, pineMat, pineList.length);
+  spruceBarkInst.castShadow = false;
+  sprucePineInst.castShadow = true;
+  sprucePineInst.receiveShadow = true;
+  pineList.forEach((t, i) => {
+    dummy.position.set(t.x, t.y, t.z);
+    dummy.rotation.set(t.rx, t.ry, t.rz);
+    dummy.scale.set(t.w, t.h, t.w);
+    dummy.updateMatrix();
+    spruceBarkInst.setMatrixAt(i, dummy.matrix);
+    sprucePineInst.setMatrixAt(i, dummy.matrix);
+  });
+  spruceBarkInst.instanceMatrix.needsUpdate = true;
+  sprucePineInst.instanceMatrix.needsUpdate = true;
+  LAND.add(spruceBarkInst, sprucePineInst);
+
+  // 2. Delicate sculpted patio birches (following patio local coords)
+  const patioCx = PATIO.grp ? PATIO.grp.position.x : -15.0;
+  const patioCz = PATIO.grp ? PATIO.grp.position.z : 41.0;
+  const patioRot = PATIO.grp ? PATIO.grp.rotation.y : 0.55;
+  const cosR = Math.cos(patioRot), sinR = Math.sin(patioRot);
+  const patioLocalToPlan = (lx, lz, lyFt = 0) => {
+    const wx = patioCx + lx * cosR + lz * sinR;
+    const wz = patioCz - lx * sinR + lz * cosR;
+    return new THREE.Vector3(wx, plinthY(wx, wz) + lyFt, wz);
+  };
+
+  const birchBarkParts = [];
+  const birchLeafParts = [];
+  for (const [lx, lz, nStems, hBase] of [[-8.6, -5.2, 3, 17.5], [-10.2, 3.2, 2, 14.5]]) {
+    for (let s = 0; s < nStems; s++) {
+      const sx = lx + (s - 0.5) * 0.48;
+      const sz = lz + (s % 2) * 0.40;
+      const lean = (s - (nStems - 1) * 0.5) * 0.14;
+      const h = hBase + s * 1.8;
+      const baseW = patioLocalToPlan(sx, sz, -0.15);
+      const midW = baseW.clone().add(new THREE.Vector3(-Math.sin(lean) * h * 0.65, h * 0.68, (rng() - 0.5) * 1.2));
+      const topW = baseW.clone().add(new THREE.Vector3(-Math.sin(lean) * h * 0.92, h, (rng() - 0.5) * 1.6));
+      addTaperedSegment(birchBarkParts, baseW, midW, 0.145, 0.078, 6);
+      addTaperedSegment(birchBarkParts, midW, topW, 0.078, 0.030, 5);
+
+      const twigFork = midW.clone().lerp(topW, 0.48);
+      for (let k = 0; k < 6; k++) {
+        const ta = rng() * Math.PI * 2;
+        const tr = 1.8 + rng() * 2.6;
+        const tip = midW.clone().lerp(topW, 0.35 + rng() * 0.65).add(
+          new THREE.Vector3(Math.cos(ta) * tr, 0.5 + rng() * 2.5, Math.sin(ta) * tr)
+        );
+        addTaperedSegment(birchBarkParts, twigFork, tip, 0.036, 0.010, 4);
+        for (let c = 0; c < 14; c++) {
+          const lp = tip.clone().add(
+            new THREE.Vector3((rng() - 0.5) * 2.6, (rng() - 0.42) * 1.8, (rng() - 0.5) * 2.6)
+          );
+          addSculptedCluster(birchLeafParts, lp, 0.14 + rng() * 0.10, rng, tip, 0.72, 1.15, 0, true);
+        }
+      }
+    }
+  }
+  const birchBarkMesh = new THREE.Mesh(safeMergeAndDispose(birchBarkParts), birchBarkMat);
+  birchBarkMesh.castShadow = true;
+  birchBarkMesh.receiveShadow = true;
+  const birchLeafMesh = new THREE.Mesh(safeMergeAndDispose(birchLeafParts), birchLeafMat);
+  birchLeafMesh.castShadow = true;
+  birchLeafMesh.receiveShadow = true;
+  LAND.add(birchBarkMesh, birchLeafMesh);
+
+  // 3. Delicate purple patio alliums (48 stems + 3D globular blooms)
+  const alliumStemParts = [];
+  const alliumBloomParts = [];
+  for (let i = 0; i < 48; i++) {
+    const a = rng() * Math.PI * 2;
+    const rx = (12.2 + 0.4 + rng() * 1.8) * Math.cos(a);
+    const rz = (6.6 + 0.4 + rng() * 1.6) * Math.sin(a);
+    if (rz > 6.0 && Math.abs(rx) < 3.0) continue;
+    const p0 = patioLocalToPlan(rx, rz, -0.04);
+    const h = 1.4 + rng() * 1.0;
+    const p1 = p0.clone().add(new THREE.Vector3((rng() - 0.5) * 0.45, h, (rng() - 0.5) * 0.45));
+    addTaperedSegment(alliumStemParts, p0, p1, 0.026, 0.018, 4);
+    addSculptedCluster(alliumBloomParts, p1, 0.16 + rng() * 0.09, rng, p1, 0.78, 1.12, 0, false);
+  }
+  const alliumStems = new THREE.Mesh(safeMergeAndDispose(alliumStemParts), alliumStemMat);
+  const alliumBlooms = new THREE.Mesh(safeMergeAndDispose(alliumBloomParts), alliumBloomMat);
+  alliumBlooms.castShadow = true;
+  LAND.add(alliumStems, alliumBlooms);
+
+  // 4. Sculpted foundation & patio shrubs (13 exact coordinates)
+  const shrubCoords = [
+    [-1.3, -3.2, 1.4], [49.9, -3.3, 1.5], [51.0, 18.9, 1.3], [-1.0, 29.2, 1.25],
+    [47.9, 20.6, 1.15], [24.9, 20.2, 1.05],
+    [26.5, 20.0, 0.85], [32.8, 19.8, 0.9], [39.6, 19.9, 0.85], [44.8, 20.0, 0.8],
+    [4.5, 29.6, 0.85], [11.5, 29.6, 0.85], [-0.7, 23.0, 0.82],
+  ];
+  const shrubGeo = buildShrubPrototype(701);
+  const shrubInst = new THREE.InstancedMesh(shrubGeo, shrubMat, shrubCoords.length);
+  shrubInst.castShadow = true;
+  shrubInst.receiveShadow = true;
+  shrubCoords.forEach(([sx, sz, sk], i) => {
+    const sy = plinthY(sx, sz) - 0.06;
+    const s = sk * 1.55;
+    dummy.position.set(sx, sy, sz);
+    dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+    dummy.scale.set(s, s * 0.92, s);
+    dummy.updateMatrix();
+    shrubInst.setMatrixAt(i, dummy.matrix);
+  });
+  shrubInst.instanceMatrix.needsUpdate = true;
+  LAND.add(shrubInst);
+
+  // 5. Displaced granite boulders with slate PBR texture
   const boulderMat = new THREE.MeshStandardMaterial({
-    color: 0x9b9990,
-    roughness: 0.92,
+    color: 0x8c8a85,
+    roughness: 0.88,
+    metalness: 0.02,
     envMapIntensity: 0.35,
   });
   exteriorLightsOnly(boulderMat);
-  const boulderSpecs = [[25.5, 36.2, 1.3], [17.0, 33.4, 1.0], [52.5, 37.2, 1.1], [-3.5, -4.6, 1.1]];
-  for (const [bx, bz, bk] of boulderSpecs) {
-    const bg = new THREE.SphereGeometry(1, 12, 9);
-    const gp = bg.attributes.position;
-    for (let vi = 0; vi < gp.count; vi++) {
-      const vx = gp.getX(vi), vy = gp.getY(vi), vz = gp.getZ(vi);
-      const w = 1 + 0.18 * Math.sin(vx * 3.1 + bx) * Math.cos(vz * 2.9 + bz);
-      gp.setXYZ(vi, vx * w, vy * w, vz * w);
+  const boulderCoords = [[25.5, 36.2, 1.3], [17.0, 33.4, 1.0], [52.5, 37.2, 1.1], [-3.5, -4.6, 1.1]];
+  boulderCoords.forEach(([bx, bz, bk], idx) => {
+    const g = new THREE.IcosahedronGeometry(1.48 * bk, 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+      const w = 1.0 + 0.22 * Math.sin(vx * 1.6 + idx) * Math.cos(vz * 1.45);
+      p.setXYZ(i, vx * w * 1.15, vy * w * 0.62, vz * w * 0.95);
     }
-    bg.computeVertexNormals();
-    const bm = new THREE.Mesh(bg, boulderMat);
-    bm.position.set(bx, plinthY(bx, bz) + 0.22 * bk, bz);
-    bm.rotation.set(rnd(), rnd() * 3, rnd() * 0.3);
-    bm.scale.set(1.45 * bk, 0.72 * bk, 1.2 * bk);
+    g.computeVertexNormals();
+    const bm = new THREE.Mesh(g, boulderMat);
+    bm.position.set(bx, plinthY(bx, bz) + 0.20 * bk, bz);
+    bm.rotation.set(0, rng() * Math.PI * 2, 0);
     bm.castShadow = true;
     bm.receiveShadow = true;
     LAND.add(bm);
-  }
-
-  // 4. Airy miniature shrubs & ferns clustered organically around foundation & patio
-  const shrubList = [];
-  for (const [x, z, k] of [[-1.3, -3.2, 1.5], [49.9, -3.3, 1.6], [51.0, 18.9, 1.4], [-1.0, 29.2, 1.3], [47.9, 20.6, 1.2], [24.9, 20.2, 1.1]]) {
-    shrubList.push({ x, z, k, kind: 'evergreen' });
-  }
-  const fernClusters = [
-    [26.2, 19.8, 1.0], [27.4, 20.2, 0.85], [32.4, 19.7, 1.05], [33.8, 20.1, 0.85],
-    [39.4, 19.9, 1.0], [44.2, 19.7, 0.95], [45.6, 20.2, 0.82],
-    [3.8, 29.5, 0.95], [5.1, 29.9, 0.82], [11.2, 29.6, 1.0], [14.8, 29.4, 0.88],
-    [-0.6, 20.1, 0.9], [-0.9, 24.4, 0.95], [-0.5, 25.8, 0.82],
-  ];
-  for (const [fx, fz, fk] of fernClusters) {
-    shrubList.push({ x: fx, z: fz, k: fk, kind: rnd() < 0.72 ? 'fern' : 'evergreen' });
-  }
-
-  const mShrubs = inst(protos.shrubGeo, shrubMat, shrubList.length, true, cardDepthMat);
-  shrubList.forEach((s, i) => {
-    dummy.position.set(s.x, plinthY(s.x, s.z) - 0.04, s.z);
-    dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
-    dummy.scale.set(s.k, s.k * (0.82 + rnd() * 0.24), s.k);
-    dummy.updateMatrix();
-    mShrubs.setMatrixAt(i, dummy.matrix);
   });
 
-  // 5. Wispy straw-gold static-grass tufts scattered in natural drifts across the plinth
-  const tuftList = [];
-  for (let i = 0; i < 1900 && tuftList.length < 900; i++) {
-    const x = PLINTH.x0 + 1.8 + rnd() * (PLINTH.x1 - PLINTH.x0 - 3.6);
-    const z = PLINTH.z0 + 1.8 + rnd() * (PLINTH.z1 - PLINTH.z0 - 3.6);
-    if (x > -9.2 && x < 50.2 && z > -2.4 && z < 19.4) continue;
-    if (x > -0.2 && x < 24.8 && z > 17.0 && z < 30.8) continue;
-    if (Math.hypot(x - PATIO_AT[0], z - PATIO_AT[1]) < 12.2) continue;
-    if (Math.abs(z - (30.8 + (x - 20.7) * 0.22)) < 2.2 && x > 19 && x < 64) continue;
-    const clump = Math.sin(x * 0.14 + 0.7) * Math.cos(z * 0.16 - 0.4) + Math.sin((x + z) * 0.09);
-    if (clump < -0.20 && rnd() < 0.76) continue;
-    tuftList.push({ x, z, s: 0.8 + rnd() * 0.9, k: rnd() });
+  // 6. Real 3D tapered curved static-grass tufts (620 desktop / 320 mobile)
+  const grassTarget = LITE ? 320 : 620;
+  const grassPlaces = [];
+  for (let i = 0; i < 3200 && grassPlaces.length < grassTarget; i++) {
+    const px = PLINTH.x0 + 1.5 + rng() * (PLINTH.x1 - PLINTH.x0 - 3.0);
+    const pz = PLINTH.z0 + 1.5 + rng() * (PLINTH.z1 - PLINTH.z0 - 3.0);
+    if (px > -9.5 && px < 50.5 && pz > -2.6 && pz < 19.8) continue;
+    if (px > -0.5 && px < 25.0 && pz > 16.8 && pz < 31.0) continue;
+    if (Math.hypot(px + 15.0, pz - 41.0) < 12.2) continue;
+    if (px > 19.0 && px < 64.0 && Math.abs(pz - (30.8 + (px - 20.7) * 0.22)) < 2.3) continue;
+    const clump = Math.sin(px * 0.14 + 0.7) * Math.cos(pz * 0.16 - 0.4) + Math.sin((px + pz) * 0.09);
+    if (clump < -0.18 && rng() < 0.78) continue;
+    grassPlaces.push([px, pz, 0.72 + rng() * 0.66, 0.78 + rng() * 0.47, rng() * Math.PI * 2]);
   }
-  const mTufts = inst(protos.grassTuftGeo, grassTuftMat, tuftList.length, false);
-  tuftList.forEach((t, i) => {
-    dummy.position.set(t.x, plinthY(t.x, t.z) - 0.02, t.z);
-    dummy.rotation.set(0, t.k * Math.PI * 2, 0);
-    dummy.scale.set(t.s, t.s * (0.82 + t.k * 0.55), t.s);
+  const grassGeo = buildGrassTuftPrototype(601);
+  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, grassPlaces.length);
+  grassInst.castShadow = false;
+  grassInst.receiveShadow = true;
+  grassPlaces.forEach(([px, pz, sc, sy, rot], i) => {
+    dummy.position.set(px, plinthY(px, pz) - 0.03, pz);
+    dummy.rotation.set(0, rot, 0);
+    dummy.scale.set(sc, sc * sy, sc);
     dummy.updateMatrix();
-    mTufts.setMatrixAt(i, dummy.matrix);
+    grassInst.setMatrixAt(i, dummy.matrix);
   });
+  grassInst.instanceMatrix.needsUpdate = true;
+  LAND.add(grassInst);
 
-  // 6. Populate baked ground contact AO directly beneath every tree, birch cluster, shrub, and boulder!
-  const aoProps = [
-    ...boulderSpecs.map(([x, z, k]) => ({ x, z, rx: 1.7 * k, rz: 1.45 * k, alpha: 0.62, blur: 5 })),
-    ...shrubList.map(s => ({ x: s.x, z: s.z, rx: 1.25 * s.k, rz: 1.25 * s.k, alpha: 0.54, blur: 4 })),
-    ...treeSpots.map(t => ({ x: t.x, z: t.z, rx: t.pine ? 4.2 : 5.2, rz: t.pine ? 4.2 : 5.2, alpha: 0.46, blur: 10 })),
-    { x: PATIO_AT[0] - 9.5, z: PATIO_AT[1] - 4.5, rx: 4.5, rz: 4.5, alpha: 0.42, blur: 9 },
-  ];
-  plinthData.plinthUniforms.uMacroMap.value?.dispose?.();
-  plinthData.plinthUniforms.uMacroMap.value = buildMacroControlMap(aoProps);
-
-  const MAQ_SEASONS = {
-    fall: {
-      plinthTint: [1.02, 1.02, 1.02],
-      pine: 0x3e6842,
-      birch: 0xf4cd4e,
-      decid: [0xc8612b, 0xa03d27, 0xdba13b, 0xbc7932, 0x924e2b, 0xd4ac48],
-      tufts: [0xd0b87c, 0xc0a56a, 0xdac690, 0xaa9660],
-      evergreen: 0x3f6b41,
-      fern: 0xb28446,
-      bare: false,
-    },
-    winter: {
-      plinthTint: [1.18, 1.22, 1.28],
-      pine: 0x3b5346,
-      birch: 0xd4c8aa,
-      decid: [0x6f6259],
-      tufts: [0xb4aa98, 0x9e9584],
-      evergreen: 0x3a5244,
-      fern: 0x766652,
-      bare: true,
-    },
-    spring: {
-      plinthTint: [0.95, 1.08, 0.88],
-      pine: 0x325834,
-      birch: 0x92bc56,
-      decid: [0x76a64c, 0x88b468, 0x649240, 0x9ac05c],
-      tufts: [0x8fb25c, 0x9ec068, 0x7ea050],
-      evergreen: 0x335d36,
-      fern: 0x5c8a44,
-      bare: false,
-    },
-    summer: {
-      plinthTint: [0.88, 1.02, 0.80],
-      pine: 0x2c4e2e,
-      birch: 0x799e44,
-      decid: [0x4c7934, 0x5d8b3b, 0x3f6729, 0x6c9045],
-      tufts: [0x7e9c4e, 0x6c8a42, 0x8ea858],
-      evergreen: 0x2d5330,
-      fern: 0x487634,
-      bare: false,
-    },
+  // 7. Season reactivity matching maquette materials & restoring patio bluestone after outdoor-living.js
+  const seasonPalettes = {
+    fall:   [0x7d2317, 0xa83e18, 0xcc6c1b, 0xe09f24, 0xb65418, 0x8f2e19],
+    spring: [0x588c34, 0x6ba244, 0x4f7f2d, 0x7cb556, 0x60963b],
+    summer: [0x3c6b26, 0x4b7d31, 0x325a20, 0x568b38, 0x43712b],
+    winter: [0x6f6259],
   };
 
-  const tmpCol = new THREE.Color();
-  const applyMaquetteSeason = (name) => {
-    hideDefaultLandscape();
-    const S = MAQ_SEASONS[name] || MAQ_SEASONS.fall;
-    plinthData.plinthUniforms.uSeasonTint.value.setRGB(...S.plinthTint);
-    spruceMat.color.setHex(S.pine);
+  const applyMaquetteSeason = name => {
+    const sName = seasonPalettes[name] ? name : 'fall';
+    const pal = seasonPalettes[sName];
+    const tmpCol = new THREE.Color();
 
-    // outdoor-living.js applySeason() resets PATIO.brickMat.roughness = 0.9, so restore maquette slate stone sheen
+    const isWinter = sName === 'winter';
+    decidInsts.forEach(({ leafInst, list }) => {
+      leafInst.visible = !isWinter;
+      if (!isWinter) {
+        list.forEach((t, i) => {
+          tmpCol.setHex(pal[t.seedIdx % pal.length]).multiplyScalar(t.toneVar);
+          leafInst.setColorAt(i, tmpCol);
+        });
+        if (leafInst.instanceColor) leafInst.instanceColor.needsUpdate = true;
+      }
+    });
+
+    sprucePineInst.material.color.setHex(isWinter ? 0x2f4d2d : 0x224621);
+    birchLeafMesh.visible = !isWinter;
+    birchLeafMat.color.setHex((sName === 'spring' || sName === 'summer') ? 0x7da442 : 0xe0aa2c);
+
+    alliumStems.visible = !isWinter;
+    alliumBlooms.visible = !isWinter;
+
+    shrubInst.material.color.setHex(
+      isWinter ? 0x3b4832 : sName === 'spring' ? 0x3f6e30 : sName === 'summer' ? 0x2e5924 : 0x2b5024
+    );
+    grassMat.color.setHex(
+      isWinter ? 0xc2bcb0 : sName === 'spring' ? 0x9dc270 : sName === 'summer' ? 0x8db25a : 0xffffff
+    );
+
+    // outdoor-living.js applySeason() resets brickMat.roughness to 0.9 before calling RT.onSeasonUpdate
     if (PATIO.brickMat) {
-      PATIO.brickMat.roughness = 0.78;
-      PATIO.brickMat.color.setHex(name === 'winter' ? 0xf6f8fa : 0xf2f6fa);
+      PATIO.brickMat.color.setHex(0x9ca8b8);
+      PATIO.brickMat.roughness = 0.76;
+      PATIO.brickMat.metalness = 0.0;
     }
+    if (PATIO.mortarMat) PATIO.mortarMat.roughness = 0.95;
 
-    const showLeaves = !S.bare;
-    mCdA.visible = mCdB.visible = showLeaves;
-    if (showLeaves) {
-      decidA.forEach((t, i) => {
-        tmpCol.setHex(S.decid[Math.floor(t.k * 97) % S.decid.length]);
-        mCdA.setColorAt(i, tmpCol);
-      });
-      decidB.forEach((t, i) => {
-        tmpCol.setHex(S.decid[Math.floor(t.k * 101) % S.decid.length]);
-        mCdB.setColorAt(i, tmpCol);
-      });
-      if (mCdA.instanceColor) mCdA.instanceColor.needsUpdate = true;
-      if (mCdB.instanceColor) mCdB.instanceColor.needsUpdate = true;
-    }
+    if (twigs) twigs.visible = false;
+    if (trunks) trunks.visible = false;
+    if (canopies) canopies.visible = false;
+    if (cones) cones.visible = false;
 
-    birchCrowns.forEach(bc => {
-      bc.grp.visible = showLeaves;
-      bc.cdMat.color.setHex(S.birch);
-    });
-
-    shrubList.forEach((s, i) => {
-      tmpCol.setHex(s.kind === 'evergreen' ? S.evergreen : S.fern);
-      mShrubs.setColorAt(i, tmpCol);
-    });
-    if (mShrubs.instanceColor) mShrubs.instanceColor.needsUpdate = true;
-
-    tuftList.forEach((t, i) => {
-      tmpCol.setHex(S.tufts[Math.floor(t.k * 73) % S.tufts.length]);
-      mTufts.setColorAt(i, tmpCol);
-    });
-    if (mTufts.instanceColor) mTufts.instanceColor.needsUpdate = true;
+    markShadows();
+    wake(6);
   };
 
-  return { applyMaquetteSeason, barkMat, boulderMat };
+  return { barkMat, boulderMat, applyMaquetteSeason };
 }
 
 /* =====================================================================
-   5. STUDIO LIGHTING + COZY DAYTIME INTERIOR DORMER GLOW
+   6. IDEMPOTENT STUDIO LIGHTING, INTERIOR LED GLOW & POST-PROCESSING
    ===================================================================== */
 function setupStudioLights(envs) {
   const ledLights = [];
@@ -1606,11 +1622,11 @@ function setupStudioLights(envs) {
     parent.add(L);
     ledLights.push(L);
   };
-  addLed(G.loft, 32.0, LV.LOFT + 5.2, 11.4, 18); // Upper shed dormer window cozy glow
+  addLed(G.loft, 32.0, LV.LOFT + 5.2, 11.4, 18); // Upper shed dormer bedroom cozy glow
   addLed(G.ground, 9.5, 4.4, 21.8, 15);           // Living room pavilion
   addLed(G.ground, 8.8, 5.4, 8.5, 16);            // Kitchen / dining
 
-  // Small warm miniature ceiling pendant orb inside dormer visible through reflective windows
+  // Small warm pendant bulb inside dormer visible through reflective acrylic windows
   const bulbMat = new THREE.MeshStandardMaterial({
     color: 0xffe4b8,
     emissive: 0xffb24c,
@@ -1621,17 +1637,16 @@ function setupStudioLights(envs) {
   dormerBulb.position.set(32.0, LV.LOFT + 6.4, 12.0);
   G.loft.add(dormerBulb);
 
-  // Tighten directional sun frustum strictly to the new tighter plinth
   const glCtx = renderer.getContext();
   const dbgExt = glCtx?.getExtension?.('WEBGL_debug_renderer_info');
   const glRen = (dbgExt ? glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) : glCtx?.getParameter?.(glCtx?.RENDERER)) || '';
   const isSoftGL = /SwiftShader|llvmpipe|Software/i.test(glRen);
-  const sz = (LITE || isSoftGL) ? 2048 : 3072;
+  const sz = isSoftGL ? 1024 : (LITE ? 1536 : 3072);
   sun.shadow.mapSize.set(sz, sz);
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 18, bottom: -18, near: 1, far: 78 });
   sun.shadow.bias = -0.00025;
   sun.shadow.normalBias = 0.018;
-  sun.shadow.radius = 3.0;
+  sun.shadow.radius = 3.5;
   sun.shadow.camera.updateProjectionMatrix();
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
 
@@ -1650,10 +1665,11 @@ function setupStudioLights(envs) {
 
   const syncStudioLighting = () => {
     const night = RT.nightOn;
-    renderer.toneMappingExposure = night ? 1.12 : 1.04;
+    renderer.toneMappingExposure = night ? 1.12 : 1.02;
     scene.environment = night ? envs.nightEnvTex : envs.dayEnvTex;
 
     const showLoft = state.floors !== 'ground';
+    const isOpenCut = state.walls === 'cutaway' || !state.roof;
     dormerBulb.visible = showLoft;
 
     if (night) {
@@ -1662,43 +1678,42 @@ function setupStudioLights(envs) {
       bulbMat.emissiveIntensity = 1.6;
       ledLights.forEach(L => { L.visible = false; L.intensity = 0; });
     } else {
-      hemi.color.setHex(0xfaf6ee);
-      hemi.groundColor.setHex(0xbba88e);
-      hemi.intensity = Math.max(0.50, hemi.intensity * 0.72);
-      sun.intensity = Math.max(2.3, sun.intensity * 1.15);
+      // Idempotent day studio balance (do not compound sun/hemi across repeated calls)
+      hemi.color.setHex(0xfbf7f0);
+      hemi.groundColor.setHex(0xbca88e);
+      hemi.intensity = 0.62;
+      sun.intensity = 2.65;
       fill.visible = true;
       fill.color.setHex(0xdce6f5);
-      fill.intensity = 0.42;
-      bulbMat.emissiveIntensity = showLoft ? 3.4 : 0;
+      fill.intensity = 0.44;
+      const cutScale = isOpenCut ? 0.35 : 1.0;
+      bulbMat.emissiveIntensity = showLoft ? 3.2 : 0;
       ledLights[0].visible = showLoft;
-      ledLights[0].intensity = showLoft ? 6.2 : 0;
+      ledLights[0].intensity = (showLoft ? 5.8 : 0) * cutScale;
       ledLights[1].visible = true;
-      ledLights[1].intensity = 4.2;
+      ledLights[1].intensity = 4.0 * cutScale;
       ledLights[2].visible = true;
-      ledLights[2].intensity = 3.4;
+      ledLights[2].intensity = 3.2 * cutScale;
     }
   };
 
   const syncStudioTheme = () => {
-    scene.fog = null;
-    const bgHex = RT.nightOn ? 0x141720 : 0xd6cec1;
+    const bgHex = RT.nightOn ? 0x161c28 : 0xdcd7cf;
     scene.background = new THREE.Color(bgHex);
+    scene.fog = new THREE.Fog(bgHex, 68, 128);
     syncStudioLighting();
   };
 
   return { syncStudioLighting, syncStudioTheme };
 }
 
-/* =====================================================================
-   6. POST-PROCESSING: SUBTLE BLOOM + TILT-SHIFT MINIATURE OPTICS
-   ===================================================================== */
 const MaquetteOpticsShader = {
   uniforms: {
     tDiffuse: { value: null },
     uRes: { value: new THREE.Vector2(1600, 900) },
     uBlurStrength: { value: 1.0 },
     uVignette: { value: 0.11 },
-    uGrain: { value: 0.011 },
+    uGrain: { value: 0.010 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -1723,11 +1738,11 @@ const MaquetteOpticsShader = {
 
     void main() {
       float band = abs(vUv.y - 0.50);
-      float coc = smoothstep(0.18, 0.49, band) * uBlurStrength;
+      float coc = smoothstep(0.24, 0.50, band) * uBlurStrength;
       vec3 col = texture2D(tDiffuse, vUv).rgb;
 
       if (coc > 0.002) {
-        vec2 texel = (1.0 / uRes) * (coc * 2.5);
+        vec2 texel = (1.0 / uRes) * (coc * 1.8);
         vec3 acc = col * 0.16;
         acc += texture2D(tDiffuse, clamp(vUv + vec2( 0.288,  0.000) * texel, 0.001, 0.999)).rgb * 0.07;
         acc += texture2D(tDiffuse, clamp(vUv + vec2(-0.301,  0.296) * texel, 0.001, 0.999)).rgb * 0.07;
@@ -1831,26 +1846,38 @@ async function initPostProcessing() {
    PUBLIC INITIALIZER
    ===================================================================== */
 export function initMaquetteStyle() {
+  if (THREE.AgXToneMapping !== undefined) renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1.02;
+
+  // Frame initial landing camera to match the clean macro architectural view
+  HOME.pos.set(76 * FT, 42 * FT, 68 * FT);
+  HOME.target.set(-0.5, 0.2, 1.5);
+  camera.position.copy(HOME.pos);
+  controls.target.copy(HOME.target);
+  controls.update();
+
   const envs = buildStudioEnvironmentFallback();
+  const aoUniforms = createSharedAoUniforms();
+
   buildStandingSeamRibs();
   hideDefaultLandscape();
 
   const plinthData = buildPlinthAndTable();
-  const landData = buildHandcraftedLandscape(plinthData);
+  const landData = buildHandcraftedLandscape();
   const { syncStudioLighting, syncStudioTheme } = setupStudioLights(envs);
 
   RT.onSunUpdate = syncStudioLighting;
   RT.onThemeUpdate = syncStudioTheme;
   RT.onSeasonUpdate = name => landData.applyMaquetteSeason(name);
 
-  upgradeMaterials({}, { ...plinthData, ...landData });
+  upgradeMaterials({}, { ...plinthData, ...landData }, aoUniforms);
   landData.applyMaquetteSeason(state.season);
   syncStudioTheme();
   markShadows();
 
   RT.maquetteReady = Promise.all([
     loadMaquetteAssets(envs).then(tex => {
-      upgradeMaterials(tex, { ...plinthData, ...landData });
+      upgradeMaterials(tex, { ...plinthData, ...landData }, aoUniforms);
       landData.applyMaquetteSeason(state.season);
       syncStudioLighting();
       markShadows();
