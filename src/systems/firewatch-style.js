@@ -11,7 +11,7 @@ import { G } from '../house/site-and-floors.js';
 import { hemi, sun, fill } from '../house/lighting.js';
 import { LAND, CX, CZ, PATIO_AT, nearDrive, terrainY, TREES, decid, pines, trunks, canopies, twigs, cones, groundMat, clearMat, driveMat, PLANTS, BOLLARD_HALOS } from '../landscape/terrain-and-trees.js';
 import { PATIO } from '../landscape/outdoor-living.js';
-import { renderer, scene } from '../core/renderer.js';
+import { renderer, scene, camera } from '../core/renderer.js';
 
 function makeRng(seed) {
   let s = seed % 2147483647;
@@ -199,12 +199,16 @@ function buildSkyDome() {
         col += uSunCol * (halo * smoothstep(-0.08, 0.08, d.y));
         col = mix(col, uSunCol * 1.15, disc * smoothstep(-0.04, 0.02, d.y));
 
-        // Subtle crisp starfield at dusk / night
+        // Subtle crisp round starfield at dusk / night
         if (uStars > 0.01 && d.y > 0.04) {
-          vec2 uv = floor(vec2(atan(d.z, d.x) * 90.0, asin(clamp(d.y, -1.0, 1.0)) * 90.0));
-          float n = hash21(uv);
-          float s = smoothstep(0.9945, 0.9992, n) * uStars * smoothstep(0.04, 0.32, d.y);
-          col += vec3(0.96, 0.92, 0.84) * s * 0.95;
+          vec2 g = vec2(atan(d.z, d.x) * 90.0, asin(clamp(d.y, -1.0, 1.0)) * 90.0);
+          vec2 cell = floor(g);
+          vec2 local = fract(g) - 0.5;
+          float n = hash21(cell);
+          float twinkle = smoothstep(0.9945, 0.9992, n);
+          float dotMask = smoothstep(0.26, 0.04, length(local));
+          float s = twinkle * dotMask * uStars * smoothstep(0.06, 0.34, d.y);
+          col += vec3(0.98, 0.95, 0.88) * s * 1.1;
         }
 
         // Tiny dither to eliminate gradient banding
@@ -573,6 +577,40 @@ transformed.z += cos(fwPhase * 0.82 + 1.3) * ${(amp * 0.6).toFixed(4)} * fwH * f
   };
   mat.customProgramCacheKey = () =>
     `${prevKey ? prevKey() + '_' : ''}fwWind_${amp}_${heightScale}${mat.userData?.extLights ? '_ext' : ''}`;
+  mat.needsUpdate = true;
+}
+
+function applyStylizedShading(mat, uniforms, rimStrength = 0.22, liftStrength = 0.14) {
+  if (!mat || mat.userData?._fwStylized) return;
+  mat.userData = mat.userData || {};
+  mat.userData._fwStylized = true;
+  const prevOBC = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (shader, r) => {
+    if (prevOBC) prevOBC(shader, r);
+    shader.uniforms.uFwRimCol = uniforms.rimCol;
+    shader.uniforms.uFwLiftCol = uniforms.liftCol;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uFwRimCol;\nuniform vec3 uFwLiftCol;'
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `// Subtle Firewatch teal-slate shadow lift + airy sky-colored Fresnel rim highlight
+float fwLuma = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
+float fwShadowMask = clamp(1.0 - fwLuma * 2.2, 0.0, 1.0);
+outgoingLight += uFwLiftCol * diffuseColor.rgb * fwShadowMask * ${liftStrength.toFixed(3)};
+outgoingLight += uFwLiftCol * fwShadowMask * ${(liftStrength * 0.24).toFixed(3)};
+vec3 fwViewDir = normalize(vViewPosition);
+float fwFres = pow(clamp(1.0 - abs(dot(normalize(normal), fwViewDir)), 0.0, 1.0), 3.0);
+float fwSkyUp = clamp(normalize(normal).y * 0.5 + 0.55, 0.0, 1.0);
+outgoingLight += uFwRimCol * fwFres * fwSkyUp * ${rimStrength.toFixed(3)};
+#include <opaque_fragment>`
+      );
+  };
+  mat.customProgramCacheKey = () =>
+    `${prevKey ? prevKey() + '_' : ''}fwStyle_${rimStrength.toFixed(2)}_${liftStrength.toFixed(2)}${mat.userData?.extLights ? '_ext' : ''}`;
   mat.needsUpdate = true;
 }
 
@@ -1151,16 +1189,29 @@ function makeFallenLeafPatchTex() {
   return makeCanvasTex(256, (g, s) => {
     g.clearRect(0, 0, s, s);
     const rng = makeRng(7411);
-    const palette = ['#d86c36', '#e69842', '#cc4f36', '#b8763c', '#eab855', '#8c5a3c'];
-    for (let i = 0; i < 36; i++) {
+
+    // Soft feathered earthy mulch wash so edges melt gently into the mossy grass
+    const base = g.createRadialGradient(s * 0.5, s * 0.5, s * 0.04, s * 0.5, s * 0.5, s * 0.48);
+    base.addColorStop(0.0, 'rgba(118, 86, 54, 0.34)');
+    base.addColorStop(0.55, 'rgba(104, 78, 52, 0.16)');
+    base.addColorStop(1.0, 'rgba(104, 78, 52, 0.0)');
+    g.fillStyle = base;
+    g.fillRect(0, 0, s, s);
+
+    // Muted, varied autumn litter leaves fading out toward the rim
+    const palette = ['#b85e38', '#c78342', '#9c5138', '#8e623d', '#c7a24f', '#73513a', '#a66b3a'];
+    for (let i = 0; i < 64; i++) {
       const a = rng() * Math.PI * 2;
-      const rr = Math.pow(rng(), 0.68) * s * 0.40;
+      const rrNorm = Math.pow(rng(), 0.78);
+      const rr = rrNorm * s * 0.45;
       const x = s * 0.5 + Math.cos(a) * rr;
       const y = s * 0.5 + Math.sin(a) * rr;
-      const w = s * (0.042 + rng() * 0.036);
-      const h = w * (0.48 + rng() * 0.24);
+      const w = s * (0.022 + rng() * 0.024);
+      const h = w * (0.45 + rng() * 0.25);
       const rot = rng() * Math.PI * 2;
+      const alpha = (1 - rrNorm * 0.78) * (0.52 + rng() * 0.36);
       g.save();
+      g.globalAlpha = Math.max(0.08, Math.min(0.92, alpha));
       g.translate(x, y);
       g.rotate(rot);
       g.fillStyle = palette[Math.floor(rng() * palette.length)];
@@ -1189,7 +1240,7 @@ function buildGrassClumpPrototype() {
   return merged;
 }
 
-function buildFirewatchForestAndYard(windUniform) {
+function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   // Hide default Classic single-cone pines, ball trees, round shrubs & simple boulders
   for (const m of [trunks, canopies, twigs, cones]) {
     if (m) m.visible = false;
@@ -1230,20 +1281,20 @@ function buildFirewatchForestAndYard(windUniform) {
   const fallenLeafTex = makeFallenLeafPatchTex();
 
   const barkMat = new THREE.MeshStandardMaterial({
-    color: 0x4c3738,
+    color: 0x5c4445,
     roughness: 0.96,
     flatShading: false,
-    envMapIntensity: 0.18,
+    envMapIntensity: 0.22,
   });
   const pineMat = new THREE.MeshStandardMaterial({
-    color: 0x3f7068,
+    color: 0x4b877d,
     map: pineTex,
     alphaTest: 0.42,
     side: THREE.DoubleSide,
     vertexColors: true,
     roughness: 0.88,
     flatShading: false,
-    envMapIntensity: 0.26,
+    envMapIntensity: 0.30,
   });
   const leafMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -1253,17 +1304,17 @@ function buildFirewatchForestAndYard(windUniform) {
     vertexColors: true,
     roughness: 0.86,
     flatShading: false,
-    envMapIntensity: 0.28,
+    envMapIntensity: 0.32,
   });
   const shrubMat = new THREE.MeshStandardMaterial({
-    color: 0x457563,
+    color: 0x4e8a74,
     map: leafTex,
     alphaTest: 0.42,
     side: THREE.DoubleSide,
     vertexColors: true,
     roughness: 0.88,
     flatShading: false,
-    envMapIntensity: 0.26,
+    envMapIntensity: 0.30,
   });
   const pineDepthMat = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
@@ -1283,31 +1334,38 @@ function buildFirewatchForestAndYard(windUniform) {
     vertexColors: true,
     roughness: 0.92,
     flatShading: false,
-    envMapIntensity: 0.22,
+    envMapIntensity: 0.24,
   });
   const fallenLeavesMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: fallenLeafTex,
-    alphaTest: 0.32,
-    transparent: false,
-    roughness: 0.92,
-    depthWrite: true,
+    transparent: true,
+    alphaTest: 0.03,
+    opacity: 0.88,
+    roughness: 0.95,
+    depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
-    envMapIntensity: 0.18,
+    envMapIntensity: 0.16,
   });
   const boulderMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
     roughness: 0.90,
     flatShading: true,
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.26,
   });
   for (const m of [barkMat, pineMat, leafMat, shrubMat, grassMat, fallenLeavesMat, boulderMat]) exteriorLightsOnly(m);
   applyWindSway(pineMat, windUniform, 0.018, 1.0);
   applyWindSway(leafMat, windUniform, 0.024, 1.0);
   applyWindSway(grassMat, windUniform, 0.16, 0.7);
+  applyStylizedShading(barkMat, styleUniforms, 0.16, 0.28);
+  applyStylizedShading(pineMat, styleUniforms, 0.26, 0.42);
+  applyStylizedShading(leafMat, styleUniforms, 0.24, 0.32);
+  applyStylizedShading(shrubMat, styleUniforms, 0.24, 0.38);
+  applyStylizedShading(grassMat, styleUniforms, 0.20, 0.22);
+  applyStylizedShading(boulderMat, styleUniforms, 0.22, 0.26);
 
   const dummy = new THREE.Object3D();
 
@@ -1429,18 +1487,33 @@ function buildFirewatchForestAndYard(windUniform) {
   grassInst.instanceMatrix.needsUpdate = true;
   LAND.add(grassInst);
 
-  // Scattered Fallen Autumn Leaf Patches beneath the woods, clearing edge, and patio border
-  const leafPatchTarget = LITE ? 110 : 230;
+  // Scattered Fallen Autumn Leaf Litter hugging deciduous tree bases, patio birch, and wooded clearing edge
+  const leafPatchTarget = LITE ? 120 : 260;
   const leafPatchPlaces = [];
-  for (let i = 0; i < 1400 && leafPatchPlaces.length < leafPatchTarget; i++) {
+  // Hug the real deciduous trees near the house so litter looks naturally shed
+  for (const t of decid) {
+    if (leafPatchPlaces.length >= leafPatchTarget - 24) break;
+    const dist = Math.hypot(t.x - CX, t.z - CZ);
+    if (dist > 155) continue;
+    const n = dist < 95 ? 2 : 1;
+    for (let k = 0; k < n && leafPatchPlaces.length < leafPatchTarget - 24; k++) {
+      const a = rng() * Math.PI * 2;
+      const rr = 1.8 + rng() * 5.2;
+      const lx = t.x + Math.cos(a) * rr;
+      const lz = t.z + Math.sin(a) * rr;
+      if (nearDrive(lx, lz, 9.5)) continue;
+      leafPatchPlaces.push([lx, lz, 7.5 + rng() * 7.0, rng() * Math.PI * 2]);
+    }
+  }
+  // Soft drifts around the clearing border & patio birch
+  for (let i = 0; i < 400 && leafPatchPlaces.length < leafPatchTarget; i++) {
     const a = rng() * Math.PI * 2;
-    // Concentrate heavily in the outer clearing & beneath the first ring of trees
-    const r = 36 + Math.pow(rng(), 0.72) * 85;
+    const r = 42 + Math.pow(rng(), 0.72) * 70;
     const lx = CX + Math.cos(a) * r;
     const lz = CZ + Math.sin(a) * r;
-    if (nearDrive(lx, lz, 9.5) || Math.hypot(lx - PATIO_AT[0], lz - PATIO_AT[1]) < 10.0) continue;
+    if (nearDrive(lx, lz, 10.5) || Math.hypot(lx - PATIO_AT[0], lz - PATIO_AT[1]) < 9.5) continue;
     if (lx > -4 && lx < 52 && lz > -4 && lz < 23) continue;
-    leafPatchPlaces.push([lx, lz, 4.8 + rng() * 5.2, rng() * Math.PI * 2]);
+    leafPatchPlaces.push([lx, lz, 6.8 + rng() * 6.5, rng() * Math.PI * 2]);
   }
   const leafPatchGeo = new THREE.PlaneGeometry(1, 1);
   leafPatchGeo.rotateX(-Math.PI / 2);
@@ -1448,7 +1521,7 @@ function buildFirewatchForestAndYard(windUniform) {
   fallenLeavesInst.castShadow = false;
   fallenLeavesInst.receiveShadow = true;
   leafPatchPlaces.forEach(([lx, lz, sc, rot], i) => {
-    const ly = terrainY(lx, lz) + 0.04;
+    const ly = terrainY(lx, lz) + 0.035;
     dummy.position.set(lx, ly, lz);
     dummy.rotation.set(0, rot, 0);
     dummy.scale.set(sc, 1, sc);
@@ -1467,10 +1540,11 @@ function buildFirewatchForestAndYard(windUniform) {
     vertexColors: true,
     roughness: 0.86,
     flatShading: false,
-    envMapIntensity: 0.28,
+    envMapIntensity: 0.30,
   });
   exteriorLightsOnly(birchCrownMat);
   applyWindSway(birchCrownMat, windUniform, 0.028, 1.0);
+  applyStylizedShading(birchCrownMat, styleUniforms, 0.24, 0.30);
   const birchCrowns = [];
   if (PATIO.grp) {
     const birchSpecs = [
@@ -1515,10 +1589,10 @@ function applyFirewatchSeason(name, forest) {
       clearing: 0xa8a268,
       leaves: [0xd96136, 0xe88b3a, 0xe8b54c, 0xb84838, 0xc97b38],
       birch: 0xe6b448,
-      pine: 0x35645e,
+      pine: 0x488278,
       grass: 0xc2b46b,
       fern: 0x996d42,
-      shrub: 0x3c6b5a,
+      shrub: 0x4d8771,
       showLeaves: true,
       showFallenLeaves: true,
     },
@@ -1621,6 +1695,12 @@ export function initFirewatchStyle() {
   state.night = false;
   state.sun = 15.6;
 
+  // Expand far clip plane so the layered GLSL sky dome (520m), clouds, and all 4 ridge rings (up to 360m) render unclipped
+  if (camera.far < 900) {
+    camera.far = 900;
+    camera.updateProjectionMatrix();
+  }
+
   // Position cool opposite fill light so the front south-east facade catches luminous blue-slate bounce
   fill.position.set(16, 12, 22);
 
@@ -1630,15 +1710,19 @@ export function initFirewatchStyle() {
   sun.shadow.normalBias = 0.02;
 
   const windUniform = { value: 0 };
+  const styleUniforms = {
+    rimCol: { value: new THREE.Color(0xcbd9e8) },
+    liftCol: { value: new THREE.Color(0x3b5868) },
+  };
   const { skyMat } = buildSkyDome();
   const ridgeRings = buildRidgeRings();
   const clouds = buildStylizedClouds();
   const motes = buildAtmosphereMotes();
   const glowLights = styleMaterials();
-  const forest = buildFirewatchForestAndYard(windUniform);
+  const forest = buildFirewatchForestAndYard(windUniform, styleUniforms);
 
   // Gentle cool-warm atmospheric fog
-  scene.fog = new THREE.FogExp2(0xd8d2d2, 0.0024);
+  scene.fog = new THREE.FogExp2(0xd8d2d2, 0.0020);
 
   const syncFirewatchMood = () => {
     const m = getMoodPalette(state.season, state.sun, RT.nightOn);
@@ -1649,6 +1733,12 @@ export function initFirewatchStyle() {
     skyMat.uniforms.uSunDir.value.copy(sun.position).normalize();
     skyMat.uniforms.uSunCol.value.copy(m.sunDisc);
     skyMat.uniforms.uStars.value = m.stars;
+
+    // Sync stylized rim highlight & cool teal-slate shadow lift to the active time of day
+    styleUniforms.rimCol.value.copy(RT.nightOn ? m.hemiSky : m.horizon).lerp(m.mid, RT.nightOn ? 0.25 : 0.45);
+    if (RT.nightOn) styleUniforms.rimCol.value.multiplyScalar(0.32);
+    styleUniforms.liftCol.value.copy(m.hemiGround).lerp(new THREE.Color(RT.nightOn ? 0x253252 : 0x355c63), 0.55);
+    if (RT.nightOn) styleUniforms.liftCol.value.multiplyScalar(0.45);
 
     scene.background = m.fog.clone();
     if (scene.fog?.isFogExp2) {
