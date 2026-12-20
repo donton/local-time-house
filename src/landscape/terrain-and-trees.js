@@ -291,4 +291,4 @@ const CAR = (() => {
   return { car, post, paint, plug, cable, beams, lamp, chargerMeshes: [pole, cap, wb] };
 })();
 
-export { LAND, SEASONS, CX, CZ, DRIVE, PATIO_AT, nearDrive, terrainY, groundMat, clearMat, TREES, decid, pines, trunkGeo, canopyGeo, coneGeo, trunks, canopies, twigs, cones, mtx, q, sc, ps, snowParts, fogColor, PLANTS, PATH_BOLLARDS, BOLLARD_HALOS, CAR };
+export { LAND, SEASONS, CX, CZ, DRIVE, PATIO_AT, nearDrive, terrainY, groundMat, clearMat, driveMat, TREES, decid, pines, trunkGeo, canopyGeo, coneGeo, trunks, canopies, twigs, cones, mtx, q, sc, ps, snowParts, fogColor, PLANTS, PATH_BOLLARDS, BOLLARD_HALOS, CAR };

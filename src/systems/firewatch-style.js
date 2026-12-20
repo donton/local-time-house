@@ -9,7 +9,7 @@ import { RT, state, smoke, markShadows, wake } from '../core/state.js';
 import { MATS, exteriorLightsOnly } from '../core/materials.js';
 import { G } from '../house/site-and-floors.js';
 import { hemi, sun, fill } from '../house/lighting.js';
-import { LAND, CX, CZ, PATIO_AT, nearDrive, terrainY, TREES, decid, pines, trunks, canopies, twigs, cones, groundMat, clearMat, PLANTS, BOLLARD_HALOS } from '../landscape/terrain-and-trees.js';
+import { LAND, CX, CZ, PATIO_AT, nearDrive, terrainY, TREES, decid, pines, trunks, canopies, twigs, cones, groundMat, clearMat, driveMat, PLANTS, BOLLARD_HALOS } from '../landscape/terrain-and-trees.js';
 import { PATIO } from '../landscape/outdoor-living.js';
 import { renderer, scene } from '../core/renderer.js';
 
@@ -25,6 +25,18 @@ function makeCanvasTex(px, draw) {
   draw(c.getContext('2d'), px);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeTiledCanvasTex(px, rx, ry, draw, srgb = true) {
+  const c = document.createElement('canvas');
+  c.width = c.height = px;
+  draw(c.getContext('2d'), px);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 4;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
@@ -913,24 +925,264 @@ function buildMossyBoulderGeometry(idx, bk) {
   return nGeo;
 }
 
-function buildGrassClumpPrototype(seed) {
-  const rng = makeRng(seed);
+function drawWrapped(g, s, x, y, fn) {
+  for (const ox of [-s, 0, s]) {
+    for (const oy of [-s, 0, s]) {
+      if (x + ox > -s * 0.25 && x + ox < s * 1.25 && y + oy > -s * 0.25 && y + oy < s * 1.25) {
+        fn(x + ox, y + oy);
+      }
+    }
+  }
+}
+
+function makeForestFloorTex() {
+  // Neutral grayscale-to-warm painterly base multiplied by seasonal groundMat.color so fall/spring/summer/winter stay crisp
+  return makeTiledCanvasTex(512, 22, 22, (g, s) => {
+    const rng = makeRng(2107);
+    g.fillStyle = '#cfcdc4';
+    g.fillRect(0, 0, s, s);
+
+    // Broad organic mossy & earth patches (toroidally wrapped for seamless tiling)
+    for (let i = 0; i < 64; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const r = s * (0.07 + rng() * 0.14);
+      const tone = rng() < 0.45 ? 'rgba(130, 128, 112, 0.24)' : rng() < 0.78 ? 'rgba(218, 210, 186, 0.22)' : 'rgba(98, 92, 82, 0.22)';
+      drawWrapped(g, s, x, y, (px, py) => {
+        const gr = g.createRadialGradient(px, py, r * 0.1, px, py, r);
+        gr.addColorStop(0, tone);
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(px, py, r, 0, Math.PI * 2);
+        g.fill();
+      });
+    }
+
+    // Painterly directional grass/pine-needle brush strokes
+    for (let i = 0; i < 1100; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const len = 8 + rng() * 20;
+      const ang = (rng() - 0.5) * Math.PI * 0.9;
+      const v = Math.round(135 + rng() * 98);
+      const alpha = 0.18 + rng() * 0.24;
+      const w = 1.6 + rng() * 3.0;
+      g.strokeStyle = `rgba(${v + 4},${v},${v - 10},${alpha})`;
+      g.lineWidth = w;
+      g.lineCap = 'round';
+      drawWrapped(g, s, x, y, (px, py) => {
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len * 0.65);
+        g.stroke();
+      });
+    }
+
+    // Subtle scattered pebbles & fallen pine-needle flecks
+    for (let i = 0; i < 360; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const rx = 2.0 + rng() * 4.5;
+      const ry = rx * (0.45 + rng() * 0.35);
+      const rot = rng() * Math.PI;
+      const dark = rng() < 0.55;
+      g.fillStyle = dark ? 'rgba(84, 78, 70, 0.28)' : 'rgba(232, 224, 200, 0.28)';
+      drawWrapped(g, s, x, y, (px, py) => {
+        g.save();
+        g.translate(px, py);
+        g.rotate(rot);
+        g.beginPath();
+        g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      });
+    }
+  });
+}
+
+function makeGroundBumpTex() {
+  return makeTiledCanvasTex(256, 22, 22, (g, s) => {
+    const rng = makeRng(3301);
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 120; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const r = 8 + rng() * 24;
+      const v = rng() < 0.5 ? 105 : 155;
+      drawWrapped(g, s, x, y, (px, py) => {
+        const gr = g.createRadialGradient(px, py, 1, px, py, r);
+        gr.addColorStop(0, `rgba(${v},${v},${v},0.25)`);
+        gr.addColorStop(1, 'rgba(128,128,128,0)');
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(px, py, r, 0, Math.PI * 2);
+        g.fill();
+      });
+    }
+    for (let i = 0; i < 500; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const v = rng() < 0.5 ? 85 : 185;
+      g.fillStyle = `rgba(${v},${v},${v},0.22)`;
+      g.fillRect(x, y, 2 + rng() * 4, 2 + rng() * 3);
+    }
+  }, false);
+}
+
+function makeMeadowGroundTex() {
+  // 1×1 organic painted clearing pad centered under the house (soft golden meadow, mossy patches, subtle worn soil)
+  return makeCanvasTex(512, (g, s) => {
+    const rng = makeRng(4419);
+    g.fillStyle = '#d4d1c2';
+    g.fillRect(0, 0, s, s);
+
+    // Broad dappled meadow sunlight & cooler mossy patches around the yard
+    for (let i = 0; i < 72; i++) {
+      const a = rng() * Math.PI * 2;
+      const rr = Math.pow(rng(), 0.72) * s * 0.48;
+      const x = s * 0.5 + Math.cos(a) * rr;
+      const y = s * 0.5 + Math.sin(a) * rr;
+      const r = s * (0.06 + rng() * 0.12);
+      const tone =
+        rng() < 0.42 ? 'rgba(232, 224, 188, 0.28)' :
+        rng() < 0.76 ? 'rgba(148, 154, 128, 0.26)' :
+                       'rgba(182, 166, 134, 0.22)';
+      const gr = g.createRadialGradient(x, y, r * 0.1, x, y, r);
+      gr.addColorStop(0, tone);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Soft sweeping mowed/tufted meadow brushwork
+    for (let i = 0; i < 1600; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const len = 6 + rng() * 14;
+      const ang = -Math.PI * 0.5 + (rng() - 0.5) * 1.4;
+      const v = Math.round(145 + rng() * 98);
+      g.strokeStyle = `rgba(${v + 8},${v + 4},${v - 14},${0.16 + rng() * 0.22})`;
+      g.lineWidth = 1.3 + rng() * 2.4;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      g.stroke();
+    }
+
+    // Very soft sandy earth wear around house/walkway zone
+    const cx = s * 0.53, cy = s * 0.58;
+    const wg = g.createRadialGradient(cx, cy, s * 0.04, cx, cy, s * 0.26);
+    wg.addColorStop(0, 'rgba(196, 180, 152, 0.24)');
+    wg.addColorStop(1, 'rgba(196, 180, 152, 0)');
+    g.fillStyle = wg;
+    g.beginPath();
+    g.arc(cx, cy, s * 0.26, 0, Math.PI * 2);
+    g.fill();
+  });
+}
+
+function makeGravelDriveTex() {
+  return makeTiledCanvasTex(256, 8, 8, (g, s) => {
+    const rng = makeRng(5521);
+    g.fillStyle = '#c8bca9';
+    g.fillRect(0, 0, s, s);
+    // Soft compacted earth mottling
+    for (let i = 0; i < 40; i++) {
+      const x = rng() * s, y = rng() * s, r = 16 + rng() * 34;
+      const v = rng() < 0.5 ? 'rgba(165,152,135,0.22)' : 'rgba(222,212,196,0.22)';
+      drawWrapped(g, s, x, y, (px, py) => {
+        const gr = g.createRadialGradient(px, py, 2, px, py, r);
+        gr.addColorStop(0, v);
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(px, py, r, 0, Math.PI * 2);
+        g.fill();
+      });
+    }
+    // Fine gravel stones
+    for (let i = 0; i < 950; i++) {
+      const x = rng() * s, y = rng() * s;
+      const r = 1.0 + rng() * 2.4;
+      const c = Math.round(115 + rng() * 115);
+      g.fillStyle = `rgba(${c + 8},${c + 2},${c - 6},${0.32 + rng() * 0.3})`;
+      drawWrapped(g, s, x, y, (px, py) => {
+        g.beginPath();
+        g.arc(px, py, r, 0, Math.PI * 2);
+        g.fill();
+      });
+    }
+  });
+}
+
+function makeGrassTuftTex() {
+  return makeCanvasTex(128, (g, s) => {
+    g.clearRect(0, 0, s, s);
+    const rng = makeRng(6217);
+    const n = 13;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const bx = s * (0.18 + t * 0.64) + (rng() - 0.5) * 8;
+      const lean = (t - 0.5) * s * 0.52 + (rng() - 0.5) * 14;
+      const h = s * (0.48 + (1 - Math.abs(t - 0.5) * 1.4) * 0.36 + rng() * 0.14);
+      const bw = 7 + rng() * 4.5;
+      // Soft gradient from darker grounded root to bright sunlit tip (tinted by grassMat color)
+      const gr = g.createLinearGradient(bx, s, bx + lean, s - h);
+      gr.addColorStop(0.0, '#787a6c');
+      gr.addColorStop(0.45, '#cfd1be');
+      gr.addColorStop(1.0, '#ffffff');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(bx - bw * 0.5, s);
+      g.quadraticCurveTo(bx + lean * 0.25 - bw * 0.28, s - h * 0.55, bx + lean, s - h);
+      g.quadraticCurveTo(bx + lean * 0.42 + bw * 0.32, s - h * 0.48, bx + bw * 0.5, s);
+      g.closePath();
+      g.fill();
+    }
+  });
+}
+
+function makeFallenLeafPatchTex() {
+  return makeCanvasTex(256, (g, s) => {
+    g.clearRect(0, 0, s, s);
+    const rng = makeRng(7411);
+    const palette = ['#d86c36', '#e69842', '#cc4f36', '#b8763c', '#eab855', '#8c5a3c'];
+    for (let i = 0; i < 36; i++) {
+      const a = rng() * Math.PI * 2;
+      const rr = Math.pow(rng(), 0.68) * s * 0.40;
+      const x = s * 0.5 + Math.cos(a) * rr;
+      const y = s * 0.5 + Math.sin(a) * rr;
+      const w = s * (0.042 + rng() * 0.036);
+      const h = w * (0.48 + rng() * 0.24);
+      const rot = rng() * Math.PI * 2;
+      g.save();
+      g.translate(x, y);
+      g.rotate(rot);
+      g.fillStyle = palette[Math.floor(rng() * palette.length)];
+      g.beginPath();
+      g.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+  });
+}
+
+function buildGrassClumpPrototype() {
   const parts = [];
-  const cBot = new THREE.Color(0x5c6642);
-  const cTop = new THREE.Color(0xe6d28a);
-  const blades = 7;
-  for (let i = 0; i < blades; i++) {
-    const a = (i / blades) * Math.PI * 2 + (rng() - 0.5) * 0.4;
-    const h = 1.0 + rng() * 0.95;
-    const w = 0.09 + rng() * 0.05;
-    const tilt = 0.18 + rng() * 0.34;
-    const r0 = 0.08 + rng() * 0.22;
-    const c = new THREE.ConeGeometry(w, h, 3, 1);
-    c.translate(0, h * 0.5, 0);
-    c.rotateX(tilt);
-    c.rotateY(a);
-    c.translate(Math.sin(a) * r0, 0, Math.cos(a) * r0);
-    parts.push(addVertexColorGradient(c, cBot, cTop, 0.0, 1.9));
+  const cBot = new THREE.Color(0x9ca186);
+  const cTop = new THREE.Color(0xffffff);
+  const center = new THREE.Vector3(0, 0.55, 0);
+  // 3 crossed softly arched meadow tuft cards so clumps look lush from any orbit angle
+  for (let i = 0; i < 3; i++) {
+    const rotY = (i / 3) * Math.PI + (i === 1 ? 0.14 : -0.08);
+    parts.push(
+      buildArchedCard(2.15, 1.48, 0.16, new THREE.Vector3(0, -0.06, 0), rotY, 0.06, 0, center, cBot, cTop, 0.0, 1.45)
+    );
   }
   const merged = mergeGeometries(parts, false);
   parts.forEach(p => p.dispose());
@@ -952,8 +1204,30 @@ function buildFirewatchForestAndYard(windUniform) {
     for (const c of PATIO.crowns) if (c) c.visible = false;
   }
 
+  // Painterly forest floor, sunlit meadow clearing, and speckled gravel drive (zero external assets)
+  if (groundMat) {
+    groundMat.map = makeForestFloorTex();
+    groundMat.bumpMap = makeGroundBumpTex();
+    groundMat.bumpScale = 0.045;
+    groundMat.roughness = 0.96;
+    groundMat.needsUpdate = true;
+  }
+  if (clearMat) {
+    clearMat.map = makeMeadowGroundTex();
+    clearMat.roughness = 0.94;
+    clearMat.needsUpdate = true;
+  }
+  if (driveMat) {
+    driveMat.map = makeGravelDriveTex();
+    driveMat.color.setHex(0xcab59c);
+    driveMat.roughness = 0.94;
+    driveMat.needsUpdate = true;
+  }
+
   const pineTex = makePineBoughTex();
   const leafTex = makeLeafClusterTex();
+  const grassTuftTex = makeGrassTuftTex();
+  const fallenLeafTex = makeFallenLeafPatchTex();
 
   const barkMat = new THREE.MeshStandardMaterial({
     color: 0x4c3738,
@@ -1002,11 +1276,26 @@ function buildFirewatchForestAndYard(windUniform) {
     alphaTest: 0.42,
   });
   const grassMat = new THREE.MeshStandardMaterial({
-    color: 0xc2ab5d,
+    color: 0x9aa65e,
+    map: grassTuftTex,
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
     vertexColors: true,
-    roughness: 0.94,
-    flatShading: true,
-    envMapIntensity: 0.20,
+    roughness: 0.92,
+    flatShading: false,
+    envMapIntensity: 0.22,
+  });
+  const fallenLeavesMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: fallenLeafTex,
+    alphaTest: 0.32,
+    transparent: false,
+    roughness: 0.92,
+    depthWrite: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    envMapIntensity: 0.18,
   });
   const boulderMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -1015,10 +1304,10 @@ function buildFirewatchForestAndYard(windUniform) {
     flatShading: true,
     envMapIntensity: 0.24,
   });
-  for (const m of [barkMat, pineMat, leafMat, shrubMat, grassMat, boulderMat]) exteriorLightsOnly(m);
+  for (const m of [barkMat, pineMat, leafMat, shrubMat, grassMat, fallenLeavesMat, boulderMat]) exteriorLightsOnly(m);
   applyWindSway(pineMat, windUniform, 0.018, 1.0);
   applyWindSway(leafMat, windUniform, 0.024, 1.0);
-  applyWindSway(grassMat, windUniform, 0.18, 0.55);
+  applyWindSway(grassMat, windUniform, 0.16, 0.7);
 
   const dummy = new THREE.Object3D();
 
@@ -1099,76 +1388,124 @@ function buildFirewatchForestAndYard(windUniform) {
     LAND.add(bm);
   });
 
-  // Stylized Wind-Swaying Grass Clumps across clearing ring & edges
-  const grassTarget = LITE ? 130 : 260;
+  // Stylized Wind-Swaying Grass Tufts in soft organic clusters across meadow & clearing edge
+  const grassTarget = LITE ? 180 : 380;
   const grassPlaces = [];
-  for (let i = 0; i < 1200 && grassPlaces.length < grassTarget; i++) {
-    const a = rng() * Math.PI * 2;
-    const r = 34 + rng() * 28;
-    const gx = CX + Math.cos(a) * r;
-    const gz = CZ + Math.sin(a) * r;
-    if (nearDrive(gx, gz, 10) || Math.hypot(gx - PATIO_AT[0], gz - PATIO_AT[1]) < 12.5) continue;
-    if (gx > -4 && gx < 52 && gz > -4 && gz < 22) continue;
-    grassPlaces.push([gx, gz, 0.7 + rng() * 0.75, rng() * Math.PI * 2]);
+  // Seed a few cozy accent tufts near the entry boulders
+  for (const [bx, bz] of [[25.5, 36.2], [17.0, 33.4], [52.5, 37.2], [29.0, 34.8], [41.5, 36.2], [10.0, 30.8]]) {
+    for (let k = 0; k < 3; k++) {
+      const a = rng() * Math.PI * 2;
+      const rr = 1.6 + rng() * 2.4;
+      grassPlaces.push([bx + Math.cos(a) * rr, bz + Math.sin(a) * rr, 0.72 + rng() * 0.45, rng() * Math.PI * 2]);
+    }
   }
-  const grassGeo = buildGrassClumpPrototype(611);
+  // Organic clusters across the meadow & wooded perimeter
+  for (let i = 0; i < 650 && grassPlaces.length < grassTarget; i++) {
+    const a = rng() * Math.PI * 2;
+    const r = 32 + rng() * 44;
+    const cx = CX + Math.cos(a) * r;
+    const cz = CZ + Math.sin(a) * r;
+    if (nearDrive(cx, cz, 11) || Math.hypot(cx - PATIO_AT[0], cz - PATIO_AT[1]) < 12.5) continue;
+    if (cx > -5 && cx < 53 && cz > -5 && cz < 24) continue;
+    const clusterN = 2 + Math.floor(rng() * 3);
+    for (let k = 0; k < clusterN && grassPlaces.length < grassTarget; k++) {
+      const gx = cx + (rng() - 0.5) * 4.5;
+      const gz = cz + (rng() - 0.5) * 4.5;
+      if (nearDrive(gx, gz, 9.5)) continue;
+      grassPlaces.push([gx, gz, 0.75 + rng() * 0.68, rng() * Math.PI * 2]);
+    }
+  }
+  const grassGeo = buildGrassClumpPrototype();
   const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, grassPlaces.length);
   grassInst.castShadow = false;
   grassInst.receiveShadow = true;
   grassPlaces.forEach(([gx, gz, sc, rot], i) => {
-    dummy.position.set(gx, terrainY(gx, gz) - 0.08, gz);
+    dummy.position.set(gx, terrainY(gx, gz) - 0.04, gz);
     dummy.rotation.set(0, rot, 0);
-    dummy.scale.set(sc, sc * (0.8 + rng() * 0.45), sc);
+    dummy.scale.set(sc, sc * (0.78 + rng() * 0.42), sc);
     dummy.updateMatrix();
     grassInst.setMatrixAt(i, dummy.matrix);
   });
   grassInst.instanceMatrix.needsUpdate = true;
   LAND.add(grassInst);
 
-  return { pineCrownInst, decidLeafInst, shrubInst, grassInst, pineMat, leafMat, shrubMat, grassMat, barkMat };
+  // Scattered Fallen Autumn Leaf Patches beneath the woods, clearing edge, and patio border
+  const leafPatchTarget = LITE ? 110 : 230;
+  const leafPatchPlaces = [];
+  for (let i = 0; i < 1400 && leafPatchPlaces.length < leafPatchTarget; i++) {
+    const a = rng() * Math.PI * 2;
+    // Concentrate heavily in the outer clearing & beneath the first ring of trees
+    const r = 36 + Math.pow(rng(), 0.72) * 85;
+    const lx = CX + Math.cos(a) * r;
+    const lz = CZ + Math.sin(a) * r;
+    if (nearDrive(lx, lz, 9.5) || Math.hypot(lx - PATIO_AT[0], lz - PATIO_AT[1]) < 10.0) continue;
+    if (lx > -4 && lx < 52 && lz > -4 && lz < 23) continue;
+    leafPatchPlaces.push([lx, lz, 4.8 + rng() * 5.2, rng() * Math.PI * 2]);
+  }
+  const leafPatchGeo = new THREE.PlaneGeometry(1, 1);
+  leafPatchGeo.rotateX(-Math.PI / 2);
+  const fallenLeavesInst = new THREE.InstancedMesh(leafPatchGeo, fallenLeavesMat, leafPatchPlaces.length);
+  fallenLeavesInst.castShadow = false;
+  fallenLeavesInst.receiveShadow = true;
+  leafPatchPlaces.forEach(([lx, lz, sc, rot], i) => {
+    const ly = terrainY(lx, lz) + 0.04;
+    dummy.position.set(lx, ly, lz);
+    dummy.rotation.set(0, rot, 0);
+    dummy.scale.set(sc, 1, sc);
+    dummy.updateMatrix();
+    fallenLeavesInst.setMatrixAt(i, dummy.matrix);
+  });
+  fallenLeavesInst.instanceMatrix.needsUpdate = true;
+  LAND.add(fallenLeavesInst);
+
+  return { pineCrownInst, decidLeafInst, shrubInst, grassInst, fallenLeavesInst, pineMat, leafMat, shrubMat, grassMat, fallenLeavesMat, barkMat };
 }
 
 function applyFirewatchSeason(name, forest) {
   const palettes = {
     fall:   {
-      ground: 0x5c5b49,
-      clearing: 0x8f8a54,
+      ground: 0x76745b,
+      clearing: 0xa8a268,
       leaves: [0xd96136, 0xe88b3a, 0xe8b54c, 0xb84838, 0xc97b38],
       pine: 0x35645e,
-      grass: 0xbaa35b,
+      grass: 0xc2b46b,
       fern: 0x996d42,
       shrub: 0x3c6b5a,
       showLeaves: true,
+      showFallenLeaves: true,
     },
     spring: {
-      ground: 0x4c624d,
-      clearing: 0x7ea15b,
+      ground: 0x667f64,
+      clearing: 0x99bc72,
       leaves: [0x6ea34e, 0x87b85e, 0x558a48, 0x9ec46a],
       pine: 0x2e5e57,
       grass: 0x98bf62,
       fern: 0x668e42,
       shrub: 0x3d7358,
       showLeaves: true,
+      showFallenLeaves: false,
     },
     summer: {
-      ground: 0x3e5445,
-      clearing: 0x678f48,
+      ground: 0x556f5a,
+      clearing: 0x82ab5e,
       leaves: [0x3d7244, 0x4f8a48, 0x2e5e3c, 0x63994d],
       pine: 0x28524e,
-      grass: 0x7ea34c,
+      grass: 0x84ad52,
       fern: 0x4d7a3c,
       shrub: 0x31664c,
       showLeaves: true,
+      showFallenLeaves: false,
     },
     winter: {
-      ground: 0xc4ccd9,
-      clearing: 0xdce1eb,
+      ground: 0xdce2ec,
+      clearing: 0xeef2f7,
       leaves: [0x8b7268],
       pine: 0x355863,
-      grass: 0xb7b2ad,
+      grass: 0xc2bdb6,
       fern: 0x8c7b72,
       shrub: 0x45626b,
       showLeaves: false,
+      showFallenLeaves: false,
     },
   };
   const p = palettes[name] || palettes.fall;
@@ -1192,6 +1529,7 @@ function applyFirewatchSeason(name, forest) {
     forest.shrubMat.color.setHex(p.shrub);
     forest.grassMat.color.setHex(p.grass);
     forest.decidLeafInst.visible = p.showLeaves;
+    if (forest.fallenLeavesInst) forest.fallenLeavesInst.visible = !!p.showFallenLeaves;
     if (p.showLeaves) {
       const col = new THREE.Color();
       for (let i = 0; i < decid.length; i++) {
