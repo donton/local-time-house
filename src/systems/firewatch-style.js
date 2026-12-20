@@ -71,36 +71,36 @@ function getMoodPalette(season, sunHour, night) {
   const isWinter = season === 'winter';
   const isSpring = season === 'spring';
 
-  // Midday sky stops (crisp dusty Firewatch afternoon)
-  const noonHoriz = isWinter ? 0xf2e4df : isSpring ? 0xf3e4cc : 0xf4cfb0;
-  const noonLow   = isWinter ? 0xd9e1ec : isSpring ? 0xdecda8 : 0xe9b896;
-  const noonMid   = isWinter ? 0x9ab2cc : isSpring ? 0x7fa5be : 0x7c97b3;
-  const noonZen   = isWinter ? 0x5c7596 : isSpring ? 0x456e8f : 0x405b7b;
+  // Midday sky stops (crisp dusty Catskills blue sky, clean cool-warm balance)
+  const noonHoriz = isWinter ? 0xeef1f5 : isSpring ? 0xdeebd8 : 0xe9e6db;
+  const noonLow   = isWinter ? 0xd2dce8 : isSpring ? 0xb9d7e0 : 0xc5d6de;
+  const noonMid   = isWinter ? 0x8ea9c7 : isSpring ? 0x73a5c4 : 0x729ab8;
+  const noonZen   = isWinter ? 0x567396 : isSpring ? 0x426f94 : 0x40658a;
 
-  // Golden hour / sunset stops (signature Firewatch amber -> coral -> plum)
-  const goldHoriz = isWinter ? 0xf6b89e : 0xf8b15f;
-  const goldLow   = isWinter ? 0xe58a88 : 0xe97d56;
-  const goldMid   = isWinter ? 0x896488 : 0x94526d;
-  const goldZen   = isWinter ? 0x3a355c : 0x3d3358;
+  // Late-afternoon golden hour stops (soft amber-apricot horizon fading into cool slate-blue sky, NOT wildfire orange)
+  const goldHoriz = isWinter ? 0xebd3cb : 0xefd3b3;
+  const goldLow   = isWinter ? 0xc7bed0 : 0xcfaec0;
+  const goldMid   = isWinter ? 0x7d88ad : 0x7888a8;
+  const goldZen   = isWinter ? 0x3b486b : 0x364a6c;
 
   const horizon = lerpColor(new THREE.Color(), noonHoriz, goldHoriz, duskT);
   const low     = lerpColor(new THREE.Color(), noonLow, goldLow, duskT);
   const mid     = lerpColor(new THREE.Color(), noonMid, goldMid, duskT);
   const zenith  = lerpColor(new THREE.Color(), noonZen, goldZen, duskT);
 
-  const fog = horizon.clone().lerp(low, 0.32);
-  const sunCol = lerpColor(new THREE.Color(), 0xffe8c2, 0xffa654, duskT);
-  const hemiSky = lerpColor(new THREE.Color(), isWinter ? 0xdbe6f4 : 0xffe4c4, 0xf2a788, duskT);
-  // Signature Firewatch warm sun vs. luminous cool dusty lavender/slate shadow bounce (never muddy black)
-  const hemiGround = lerpColor(new THREE.Color(), isWinter ? 0x6f84a8 : 0x736385, 0x5c5180, duskT);
+  const fog = horizon.clone().lerp(low, 0.45);
+  const sunCol = lerpColor(new THREE.Color(), 0xfff3dc, 0xffd19c, duskT);
+  const hemiSky = lerpColor(new THREE.Color(), isWinter ? 0xdbe6f4 : 0xeef0eb, 0xf2dfcf, duskT);
+  // Crisp cool blue-slate shadow bounce contrasting gentle warm sunlight
+  const hemiGround = lerpColor(new THREE.Color(), isWinter ? 0x6f84a8 : 0x637282, 0x555d7a, duskT);
 
-  // Ridge atmospheric layers (front darkest -> back melts into horizon)
+  // Ridge atmospheric layers (cool slate-teal -> dusty blue-violet -> soft pale mist)
   const rBase = isWinter
     ? [0x3c4d6b, 0x576687, 0x7b7e9c, 0xa89db2]
-    : [0x323b57, 0x56466b, 0x8f5668, 0xd88864];
+    : [0x34465a, 0x4e5f7c, 0x787e9b, 0xb8aeb8];
   const rNoon = isWinter
     ? [0x4c607c, 0x6c809c, 0x93a3ba, 0xbec7d4]
-    : [0x374f63, 0x556c85, 0x8695ab, 0xc7b8aa];
+    : [0x385266, 0x547087, 0x8498ad, 0xc3ccd4];
   const ridgeCols = rNoon.map((c, i) =>
     _tmpA.setHex(c).lerp(_tmpB.setHex(rBase[i]), duskT).getHex()
   );
@@ -111,21 +111,21 @@ function getMoodPalette(season, sunHour, night) {
     mid,
     zenith,
     fog,
-    fogDensity: 0.0024 + duskT * 0.0007,
+    fogDensity: 0.0022 + duskT * 0.0005,
     sunCol,
-    sunDisc: lerpColor(new THREE.Color(), 0xfff8e6, 0xffe6a6, duskT),
-    sunI: 2.55 - duskT * 0.35,
+    sunDisc: lerpColor(new THREE.Color(), 0xfffaf0, 0xfff0cc, duskT),
+    sunI: 2.45 - duskT * 0.25,
     hemiSky,
     hemiGround,
-    hemiI: 1.32 - duskT * 0.12,
-    fillCol: lerpColor(new THREE.Color(), 0x92b0d8, 0x8d82bd, duskT),
-    fillI: 0.82,
-    exposure: 1.12 + duskT * 0.06,
-    stars: Math.max(0, (duskT - 0.55) / 0.45) * 0.55,
+    hemiI: 1.30 - duskT * 0.10,
+    fillCol: lerpColor(new THREE.Color(), 0x92b4db, 0x8c9bc4, duskT),
+    fillI: 0.78,
+    exposure: 1.08 + duskT * 0.04,
+    stars: Math.max(0, (duskT - 0.65) / 0.35) * 0.45,
     ridgeCols,
-    glowScale: 0.45 + duskT * 0.65,
-    moteCol: lerpColor(new THREE.Color(), 0xffe8a6, 0xffca72, duskT),
-    moteOpacity: 0.48 + duskT * 0.25,
+    glowScale: 0.35 + duskT * 0.55,
+    moteCol: lerpColor(new THREE.Color(), 0xfff2cc, 0xffd584, duskT),
+    moteOpacity: 0.14 + duskT * 0.28,
   };
 }
 
@@ -267,24 +267,34 @@ function buildRidgeRings() {
 }
 
 /* =====================================================================
-   3. DRIFTING GOLDEN DUST MOTES / DUSK FIREFLIES
+   3. SUBTLE OUTDOOR DUST MOTES / DUSK FIREFLIES (STRICTLY OUTSIDE HOUSE)
    ===================================================================== */
 function buildAtmosphereMotes() {
-  const count = LITE ? 90 : 180;
+  const target = LITE ? 18 : 34;
   const rng = makeRng(404);
-  const positions = new Float32Array(count * 3);
-  const seeds = new Float32Array(count * 3);
+  const posList = [];
+  const seedList = [];
 
-  for (let i = 0; i < count; i++) {
+  // World-space house + living-wing + deck exclusion box (meters, generous buffer so zero orbs drift indoors)
+  const houseMinX = -26 * FT - 2.2;
+  const houseMaxX = 52 * FT + 2.2;
+  const houseMinZ = -20 * FT - 2.2;
+  const houseMaxZ = 34 * FT + 2.2;
+
+  for (let attempt = 0; attempt < 600 && posList.length / 3 < target; attempt++) {
     const a = rng() * Math.PI * 2;
-    const rad = 3 + rng() * 24;
-    positions[i * 3 + 0] = Math.cos(a) * rad;
-    positions[i * 3 + 1] = 0.6 + rng() * 11.5;
-    positions[i * 3 + 2] = Math.sin(a) * rad;
-    seeds[i * 3 + 0] = rng() * Math.PI * 2;
-    seeds[i * 3 + 1] = 0.25 + rng() * 0.55;
-    seeds[i * 3 + 2] = positions[i * 3 + 1];
+    const rad = 11 + rng() * 26;
+    const x = Math.cos(a) * rad;
+    const z = Math.sin(a) * rad;
+    if (x > houseMinX && x < houseMaxX && z > houseMinZ && z < houseMaxZ) continue;
+    const y = 0.6 + rng() * 6.5;
+    posList.push(x, y, z);
+    seedList.push(rng() * Math.PI * 2, 0.22 + rng() * 0.45, y);
   }
+
+  const count = posList.length / 3;
+  const positions = new Float32Array(posList);
+  const seeds = new Float32Array(seedList);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -292,18 +302,18 @@ function buildAtmosphereMotes() {
   const tex = makeCanvasTex(64, (g, s) => {
     const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
     gr.addColorStop(0.0, 'rgba(255,250,220,1.0)');
-    gr.addColorStop(0.35, 'rgba(255,220,145,0.65)');
+    gr.addColorStop(0.35, 'rgba(255,220,145,0.55)');
     gr.addColorStop(1.0, 'rgba(255,200,110,0.0)');
     g.fillStyle = gr;
     g.fillRect(0, 0, s, s);
   });
 
   const mat = new THREE.PointsMaterial({
-    color: 0xffd278,
+    color: 0xffdf94,
     map: tex,
-    size: 0.26,
+    size: 0.16,
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.32,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
@@ -321,9 +331,14 @@ function buildAtmosphereMotes() {
       const ph = seeds[i * 3 + 0];
       const sp = seeds[i * 3 + 1];
       const baseY = seeds[i * 3 + 2];
-      arr[i * 3 + 0] += Math.sin(tAccum * 0.45 * sp + ph) * dt * 0.18;
-      arr[i * 3 + 1] = baseY + Math.sin(tAccum * 0.8 * sp + ph * 1.7) * 0.42;
-      arr[i * 3 + 2] += Math.cos(tAccum * 0.38 * sp + ph * 0.9) * dt * 0.16;
+      const nx = arr[i * 3 + 0] + Math.sin(tAccum * 0.38 * sp + ph) * dt * 0.12;
+      const nz = arr[i * 3 + 2] + Math.cos(tAccum * 0.32 * sp + ph * 0.9) * dt * 0.12;
+      // Keep wandering motes strictly outside the house
+      if (!(nx > houseMinX && nx < houseMaxX && nz > houseMinZ && nz < houseMaxZ)) {
+        arr[i * 3 + 0] = nx;
+        arr[i * 3 + 2] = nz;
+      }
+      arr[i * 3 + 1] = baseY + Math.sin(tAccum * 0.7 * sp + ph * 1.7) * 0.32;
     }
     geo.attributes.position.needsUpdate = true;
   };
@@ -436,12 +451,12 @@ function styleMaterials() {
 function applyFirewatchSeason(name) {
   const palettes = {
     fall:   {
-      ground: 0x7b5c4d,
-      clearing: 0xc99652,
-      leaves: [0xe85a2e, 0xf2872c, 0xf7b540, 0xcc422d, 0xde722f],
+      ground: 0x5c5b49,
+      clearing: 0x8f8a54,
+      leaves: [0xd96136, 0xe88b3a, 0xe8b54c, 0xb84838, 0xc97b38],
       pine: 0x35645e,
-      grass: 0xdaa654,
-      fern: 0xb86d38,
+      grass: 0xbaa35b,
+      fern: 0x996d42,
       shrub: 0x3c6b5a,
       showLeaves: true,
     },
