@@ -9,7 +9,7 @@ import { RT, state, smoke, markShadows, wake } from '../core/state.js';
 import { MATS, exteriorLightsOnly } from '../core/materials.js';
 import { G } from '../house/site-and-floors.js';
 import { hemi, sun, fill } from '../house/lighting.js';
-import { LAND, CX, CZ, PATIO_AT, nearDrive, terrainY, TREES, decid, pines, trunks, canopies, twigs, cones, groundMat, clearMat, driveMat, PLANTS, BOLLARD_HALOS } from '../landscape/terrain-and-trees.js';
+import { LAND, CX, CZ, PATIO_AT, nearDrive, terrainY, TREES, decid, pines, trunks, canopies, twigs, cones, groundMat, clearMat, PLANTS, BOLLARD_HALOS } from '../landscape/terrain-and-trees.js';
 import { PATIO } from '../landscape/outdoor-living.js';
 import { renderer, scene, camera } from '../core/renderer.js';
 
@@ -1268,11 +1268,15 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     clearMat.roughness = 0.94;
     clearMat.needsUpdate = true;
   }
-  if (driveMat) {
-    driveMat.map = makeGravelDriveTex();
-    driveMat.color.setHex(0xcab59c);
-    driveMat.roughness = 0.94;
-    driveMat.needsUpdate = true;
+  const driveMesh = LAND.children.find(
+    ch => ch.isMesh && ch.material?.isMeshStandardMaterial && ch.material.side === THREE.DoubleSide && ch.material.color
+  );
+  const fwDriveMat = driveMesh?.material;
+  if (fwDriveMat) {
+    fwDriveMat.map = makeGravelDriveTex();
+    fwDriveMat.color.setHex(0xcab59c);
+    fwDriveMat.roughness = 0.94;
+    fwDriveMat.needsUpdate = true;
   }
 
   const pineTex = makePineBoughTex();
