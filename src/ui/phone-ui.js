@@ -1,6 +1,6 @@
 // Mobile layout (body.m), bottom sheet, dual touch joysticks (#joy, #look), and discovery hotspots.
 import * as THREE from 'three';
-import { FT, MQ_PHONE, HOME } from '../config/constants.js';
+import { FT, MQ_PHONE, IS_TOUCH_DEVICE, HOME } from '../config/constants.js';
 import { state, RT, MODES, ACTS, FOUND, KINDS, FLY, TINY, WALK, TOUR, TL, BD, ease, isShown, actCenter } from '../core/state.js';
 import { renderer, camera, controls, homePos } from '../core/renderer.js';
 import { pickAct, useAct, toast } from '../systems/interactions.js';
@@ -89,6 +89,7 @@ const rowOf = id => $$(id).closest('.row');
 const PARTS = { explode: rowOf('explode'), sun: rowOf('suntime'), style: $$('style-row'), status: $$('status') };
 function layoutPhone(on) {
   document.body.classList.toggle('m', on);
+  document.body.classList.toggle('touch-walk', on || IS_TOUCH_DEVICE);
   if (on) {
     $$('pane-more').append(PARTS.sun, PARTS.explode, PARTS.style, MORE_ROW, PARTS.status, MORE_TIPS);
     $$('mintro').classList.remove('gone');
@@ -141,12 +142,15 @@ function phoneStep(dt) {
   const tlOn = typeof TL !== 'undefined' && TL.on, bdOn = typeof BD !== 'undefined' && BD.on;
   const far = !WALK.on && (tlOn || bdOn || camera.position.distanceTo(controls.target) > 22);
   if (far !== TINY.far) { TINY.far = far; if (far) camera.layers.disable(1); else camera.layers.enable(1); }
+  if (WALK.on && (document.body.classList.contains('m') || document.body.classList.contains('touch-walk'))) {
+    const ub = $$('usebtn');
+    if (ub) { ub.classList.toggle('ready', !!RT.aimAct); ub.firstChild.textContent = RT.aimAct ? RT.aimAct.label(RT.aimAct) : 'Nothing to use'; }
+  }
   if (!document.body.classList.contains('m')) { if (SPOTS.length) { SPOTS.forEach(s => s.style.display = 'none'); } return; }
   if (FOUND.size !== RT.lastFound) {
     RT.lastFound = FOUND.size; const mf = $$('m-found'); if (mf) mf.textContent = `${FOUND.size} / ${KINDS()}`;
   }
   $$('mb-explore').setAttribute('aria-pressed', String(!WALK.on && !TOUR.on && !tlOn && !bdOn)); $$('mb-walk').setAttribute('aria-pressed', String(WALK.on)); $$('mb-tour').setAttribute('aria-pressed', String(TOUR.on)); $$('mb-year').setAttribute('aria-pressed', String(tlOn)); $$('mb-build').setAttribute('aria-pressed', String(bdOn));
-  if (WALK.on) { const ub = $$('usebtn'); ub.classList.toggle('ready', !!RT.aimAct); ub.firstChild.textContent = RT.aimAct ? RT.aimAct.label(RT.aimAct) : 'Nothing to use'; }
   const show = !tlOn && !bdOn && !(TOUR.on && !WALK.on) && !FLY.cur && state.explode < 0.05;
   if (!show) { SC.list = []; SC.dots = []; for (const sp of SPOTS) sp.style.display = 'none'; return; }
   // 1) the visibility scan: nearest few unfound things, ONE ray-test per frame, so there is never a hitch

@@ -43,6 +43,7 @@ export const DINING_CENTER = [(0.51 + 16.52) / 2, (0.52 + 16.54) / 2 + 1.5];
 export const STUB = 1.0;
 export const MQ_PHONE = matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
 export const LITE = MQ_PHONE.matches;
+export const IS_TOUCH_DEVICE = matchMedia('(pointer: coarse)').matches || (matchMedia('(hover: none)').matches && (navigator.maxTouchPoints || 0) > 0);
 export const FOV = { orbit: 32, inside: 65 };
 export const HOME = { pos: new THREE.Vector3(74 * FT, 28 * FT, 62 * FT), target: new THREE.Vector3(0, 1.5, 1.5) };
 export const DAY = { hemi: 0.85, sun: 2.5, fill: 0, exposure: 1.05 };

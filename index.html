@@ -46,10 +46,10 @@ posthog.init('phc_wYyn6HuoEnf6tXNb9fdxa8vPpSyzfd9cPkQvW8hi2LmL',{api_host:'https
 <link rel="modulepreload" href="src/landscape/outdoor-living.js">
 <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="styles/main.css?v=12">
+<link rel="stylesheet" href="styles/main.css?v=13">
 
 <div id="stage" aria-label="3D model of Local Time House"></div>
-<script>if (matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)').matches) document.body.classList.add('m');</script>
+<script>if (matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)').matches) document.body.classList.add('m'); if (matchMedia('(pointer: coarse)').matches || (matchMedia('(hover: none)').matches && navigator.maxTouchPoints > 0)) document.body.classList.add('touch-walk');</script>
 <div id="labels"></div>
 
 <aside id="panel" class="card">
