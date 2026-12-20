@@ -1458,7 +1458,54 @@ function buildFirewatchForestAndYard(windUniform) {
   fallenLeavesInst.instanceMatrix.needsUpdate = true;
   LAND.add(fallenLeavesInst);
 
-  return { pineCrownInst, decidLeafInst, shrubInst, grassInst, fallenLeavesInst, pineMat, leafMat, shrubMat, grassMat, fallenLeavesMat, barkMat };
+  // Replace Classic yellow polygon patio birch crowns with airy painted leaf-spray crowns
+  const birchCrownMat = new THREE.MeshStandardMaterial({
+    color: 0xe6b64c,
+    map: leafTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    roughness: 0.86,
+    flatShading: false,
+    envMapIntensity: 0.28,
+  });
+  exteriorLightsOnly(birchCrownMat);
+  applyWindSway(birchCrownMat, windUniform, 0.028, 1.0);
+  const birchCrowns = [];
+  if (PATIO.grp) {
+    const birchSpecs = [
+      [-9.6, 20.6, -5.6, 6.8, 811],
+      [-11.4, 17.1, 3.6, 5.2, 823],
+    ];
+    for (const [bx, by, bz, crScale, seed] of birchSpecs) {
+      const brng = makeRng(seed);
+      const parts = [];
+      const center = new THREE.Vector3(0, 0.25, 0);
+      const cBot = new THREE.Color(0x8a7554);
+      const cTop = new THREE.Color(0xffffff);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + (brng() - 0.5) * 0.45;
+        const rr = i < 4 ? brng() * 0.25 : 0.35 + brng() * 0.48;
+        const py = (brng() - 0.48) * 0.78;
+        const sz = 0.85 + brng() * 0.45;
+        const pos = new THREE.Vector3(Math.cos(a) * rr, py - sz * 0.35, Math.sin(a) * rr);
+        parts.push(buildArchedCard(sz, sz, 0.14, pos, a + brng() * 1.1, (brng() - 0.5) * 0.75, (brng() - 0.5) * 0.35, center, cBot, cTop, -0.75, 1.05));
+      }
+      const bGeo = mergeGeometries(parts, false);
+      parts.forEach(p => p.dispose());
+      const bm = new THREE.Mesh(bGeo, birchCrownMat);
+      bm.position.set(bx, by, bz);
+      bm.scale.set(crScale * 1.15, crScale * 1.05, crScale * 1.15);
+      bm.customDepthMaterial = leafDepthMat;
+      bm.castShadow = true;
+      bm.receiveShadow = true;
+      bm.name = `firewatchBirchCrown_${seed}`;
+      PATIO.grp.add(bm);
+      birchCrowns.push(bm);
+    }
+  }
+
+  return { pineCrownInst, decidLeafInst, shrubInst, grassInst, fallenLeavesInst, birchCrowns, birchCrownMat, pineMat, leafMat, shrubMat, grassMat, fallenLeavesMat, barkMat };
 }
 
 function applyFirewatchSeason(name, forest) {
@@ -1467,6 +1514,7 @@ function applyFirewatchSeason(name, forest) {
       ground: 0x76745b,
       clearing: 0xa8a268,
       leaves: [0xd96136, 0xe88b3a, 0xe8b54c, 0xb84838, 0xc97b38],
+      birch: 0xe6b448,
       pine: 0x35645e,
       grass: 0xc2b46b,
       fern: 0x996d42,
@@ -1478,6 +1526,7 @@ function applyFirewatchSeason(name, forest) {
       ground: 0x667f64,
       clearing: 0x99bc72,
       leaves: [0x6ea34e, 0x87b85e, 0x558a48, 0x9ec46a],
+      birch: 0x9cc464,
       pine: 0x2e5e57,
       grass: 0x98bf62,
       fern: 0x668e42,
@@ -1489,6 +1538,7 @@ function applyFirewatchSeason(name, forest) {
       ground: 0x556f5a,
       clearing: 0x82ab5e,
       leaves: [0x3d7244, 0x4f8a48, 0x2e5e3c, 0x63994d],
+      birch: 0x79a84c,
       pine: 0x28524e,
       grass: 0x84ad52,
       fern: 0x4d7a3c,
@@ -1500,6 +1550,7 @@ function applyFirewatchSeason(name, forest) {
       ground: 0xdce2ec,
       clearing: 0xeef2f7,
       leaves: [0x8b7268],
+      birch: 0x8b7268,
       pine: 0x355863,
       grass: 0xc2bdb6,
       fern: 0x8c7b72,
@@ -1513,7 +1564,7 @@ function applyFirewatchSeason(name, forest) {
   if (groundMat) groundMat.color.setHex(p.ground);
   if (clearMat) clearMat.color.setHex(p.clearing);
 
-  // Keep Classic default trees & simple props hidden (outdoor-living applySeason re-shows twigs in winter!)
+  // Keep Classic default trees & simple props hidden (outdoor-living applySeason re-shows twigs & patio crowns!)
   for (const m of [trunks, canopies, twigs, cones]) {
     if (m) m.visible = false;
   }
@@ -1523,6 +1574,9 @@ function applyFirewatchSeason(name, forest) {
     if (PLANTS.meshes[2]) PLANTS.meshes[2].visible = false;
   }
   if (PLANTS.boulders) PLANTS.boulders.visible = false;
+  if (PATIO.crowns) {
+    for (const c of PATIO.crowns) if (c) c.visible = false;
+  }
 
   if (forest) {
     forest.pineMat.color.setHex(p.pine);
@@ -1530,6 +1584,10 @@ function applyFirewatchSeason(name, forest) {
     forest.grassMat.color.setHex(p.grass);
     forest.decidLeafInst.visible = p.showLeaves;
     if (forest.fallenLeavesInst) forest.fallenLeavesInst.visible = !!p.showFallenLeaves;
+    if (forest.birchCrownMat) forest.birchCrownMat.color.setHex(p.birch);
+    if (forest.birchCrowns) {
+      for (const bm of forest.birchCrowns) bm.visible = p.showLeaves;
+    }
     if (p.showLeaves) {
       const col = new THREE.Color();
       for (let i = 0; i < decid.length; i++) {
