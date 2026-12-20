@@ -485,8 +485,8 @@ function buildStylizedClouds() {
 
     const mesh = new THREE.Mesh(geo, cloudMat);
     const angle = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.35;
-    const dist = 250 + rng() * 140;
-    const height = 64 + rng() * 58;
+    const dist = 230 + rng() * 130;
+    const height = 24 + rng() * 32;
     const speed = (0.004 + rng() * 0.004) * (rng() < 0.5 ? 1 : -1);
     mesh.position.set(Math.cos(angle) * dist, height, Math.sin(angle) * dist);
     mesh.lookAt(0, height, 0);
@@ -564,41 +564,242 @@ transformed.z += cos(fwPhase * 0.82 + 1.3) * ${(amp * 0.6).toFixed(4)} * fwH * f
   mat.needsUpdate = true;
 }
 
+function makePineBoughTex() {
+  return makeCanvasTex(256, (g, s) => {
+    g.clearRect(0, 0, s, s);
+    const rng = makeRng(913);
+    // Subtle dark woody branch spine reaching from bottom-center outward
+    g.strokeStyle = '#3b3330';
+    g.lineCap = 'round';
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(s * 0.5, s * 0.96);
+    g.quadraticCurveTo(s * 0.49, s * 0.55, s * 0.5, s * 0.14);
+    g.stroke();
+
+    // Sweeping stylized conifer needle fans with generous gaps between sprays
+    const sprays = [
+      { y: 0.85, span: 0.44, n: 22, col: '#84a69b' },
+      { y: 0.72, span: 0.41, n: 22, col: '#94b5a9' },
+      { y: 0.59, span: 0.36, n: 20, col: '#a7c8ba' },
+      { y: 0.46, span: 0.30, n: 18, col: '#bcdbca' },
+      { y: 0.33, span: 0.24, n: 16, col: '#d1e8db' },
+      { y: 0.20, span: 0.16, n: 14, col: '#e3f3e9' },
+    ];
+    for (const sp of sprays) {
+      for (const side of [-1, 1]) {
+        const bx = s * 0.5;
+        const by = s * sp.y;
+        const tx = bx + side * s * (sp.span * (0.85 + rng() * 0.22));
+        const ty = by + s * (0.06 + rng() * 0.05);
+        // Sub-twig
+        g.strokeStyle = '#4c433e';
+        g.lineWidth = 4;
+        g.beginPath();
+        g.moveTo(bx, by);
+        g.lineTo(tx, ty);
+        g.stroke();
+        // Bold painterly needle strokes fanning out along sub-twig
+        for (let k = 0; k < sp.n; k++) {
+          const t = k / Math.max(1, sp.n - 1);
+          const nx = bx + (tx - bx) * t;
+          const ny = by + (ty - by) * t;
+          const len = s * (0.075 + (1 - t * 0.45) * 0.095) * (0.82 + rng() * 0.45);
+          const ang = (side > 0 ? 0.25 : Math.PI - 0.25) + side * ((rng() - 0.42) * 1.35);
+          g.strokeStyle = k % 3 === 0 ? '#729689' : k % 3 === 1 ? sp.col : '#e2f2e8';
+          g.lineWidth = 6.8 + rng() * 3.0;
+          g.beginPath();
+          g.moveTo(nx, ny);
+          g.lineTo(nx + Math.cos(ang) * len, ny + Math.sin(ang) * len * 0.85 - len * 0.16);
+          g.stroke();
+        }
+      }
+    }
+    // Tip tuft
+    g.fillStyle = '#e7f5ec';
+    for (let k = 0; k < 11; k++) {
+      const a = -Math.PI * 0.5 + (rng() - 0.5) * 1.5;
+      const l = s * (0.05 + rng() * 0.07);
+      g.strokeStyle = k % 2 === 0 ? '#d8ece0' : '#eef8f1';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(s * 0.5, s * 0.14);
+      g.lineTo(s * 0.5 + Math.cos(a) * l, s * 0.14 + Math.sin(a) * l);
+      g.stroke();
+    }
+  });
+}
+
+function makeLeafClusterTex() {
+  return makeCanvasTex(256, (g, s) => {
+    g.clearRect(0, 0, s, s);
+    const rng = makeRng(519);
+    // Airy curved inner twig
+    g.strokeStyle = 'rgba(130, 118, 110, 0.9)';
+    g.lineCap = 'round';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(s * 0.5, s * 0.94);
+    g.quadraticCurveTo(s * 0.46, s * 0.55, s * 0.52, s * 0.24);
+    g.stroke();
+
+    // Paint clustered stylized teardrop/almond leaves with real sky gaps
+    const centers = [
+      [0.50, 0.30, 0.19], [0.30, 0.44, 0.16], [0.70, 0.42, 0.16],
+      [0.36, 0.64, 0.15], [0.64, 0.62, 0.15], [0.50, 0.50, 0.17],
+    ];
+    for (const [cx, cy, rad] of centers) {
+      const nLeaves = 10;
+      for (let i = 0; i < nLeaves; i++) {
+        const a = rng() * Math.PI * 2;
+        const rr = Math.pow(rng(), 0.7) * rad * s;
+        const lx = cx * s + Math.cos(a) * rr;
+        const ly = cy * s + Math.sin(a) * rr;
+        const lw = s * (0.052 + rng() * 0.036);
+        const lh = lw * (0.58 + rng() * 0.22);
+        const rot = a + (rng() - 0.5) * 0.9;
+        // Soft sunlit outer brightness vs cool deeper interior
+        const shade = Math.round(188 + (1 - cy) * 48 + (rng() - 0.4) * 32);
+        const v = Math.max(150, Math.min(255, shade));
+        g.save();
+        g.translate(lx, ly);
+        g.rotate(rot);
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.beginPath();
+        g.ellipse(0, 0, lw, lh, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+    }
+  });
+}
+
+function buildArchedCard(w, h, bend, pos, rotY, pitch, roll, crownCenter, cBot, cTop, yMin, yMax) {
+  const g = new THREE.PlaneGeometry(w, h, 2, 2);
+  g.translate(0, h * 0.48, 0);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const ux = p.getX(i) / (w * 0.5);
+    const uy = p.getY(i) / h;
+    // Gentle cup/arch so cards never look paper-flat from oblique angles
+    p.setZ(i, p.getZ(i) - bend * (ux * ux * 0.65 + uy * uy * 0.55));
+  }
+  const m = new THREE.Matrix4().compose(
+    pos,
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, rotY, roll, 'YXZ')),
+    new THREE.Vector3(1, 1, 1)
+  );
+  g.applyMatrix4(m);
+  const ng = g.index ? g.toNonIndexed() : g.clone();
+  g.dispose();
+
+  const np = ng.attributes.position;
+  const norms = new Float32Array(np.count * 3);
+  const cols = new Float32Array(np.count * 3);
+  const tmp = new THREE.Color();
+  const dir = new THREE.Vector3();
+  const span = Math.max(1e-4, yMax - yMin);
+
+  for (let i = 0; i < np.count; i++) {
+    dir.set(np.getX(i) - crownCenter.x, np.getY(i) - crownCenter.y, np.getZ(i) - crownCenter.z);
+    if (dir.lengthSq() > 1e-6) dir.normalize();
+    else dir.set(0, 1, 0);
+    // Smooth outward spherical normal + skyward lift for soft Firewatch / Toy Story wrapping light
+    dir.y = dir.y * 0.65 + 0.55;
+    dir.normalize();
+    norms[i * 3 + 0] = dir.x;
+    norms[i * 3 + 1] = dir.y;
+    norms[i * 3 + 2] = dir.z;
+
+    const t = Math.max(0, Math.min(1, (np.getY(i) - yMin) / span));
+    tmp.copy(cBot).lerp(cTop, t);
+    cols[i * 3 + 0] = tmp.r;
+    cols[i * 3 + 1] = tmp.g;
+    cols[i * 3 + 2] = tmp.b;
+  }
+  ng.setAttribute('normal', new THREE.BufferAttribute(norms, 3));
+  ng.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return ng;
+}
+
 function buildPinePrototype(seed) {
   const rng = makeRng(seed);
   const trunkParts = [];
   const crownParts = [];
 
-  const th = 0.56;
-  trunkParts.push(buildFlatTaperSegment(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, th, 0), 0.045, 0.015, 5));
+  // Tall, slender, slightly leaning Firewatch pine mast trunk with visible bare lower bark
+  const leanX = (rng() - 0.5) * 0.03;
+  const leanZ = (rng() - 0.5) * 0.03;
+  const mid = new THREE.Vector3(leanX * 0.6, 0.48, leanZ * 0.6);
+  const top = new THREE.Vector3(leanX, 0.96, leanZ);
+  trunkParts.push(buildFlatTaperSegment(new THREE.Vector3(0, 0, 0), mid, 0.036, 0.022, 5));
+  trunkParts.push(buildFlatTaperSegment(mid, top, 0.022, 0.007, 4));
 
-  const cBot = new THREE.Color(0x6c807c);
-  const cTop = new THREE.Color(0xc5d6cf);
-  const tiers = 6;
-  for (let t = 0; t < tiers; t++) {
-    const f = t / (tiers - 1);
-    const y = 0.16 + f * 0.68;
-    const rad = (0.36 * (1 - f * 0.64)) + rng() * 0.03;
-    const h = 0.24 - f * 0.05;
-    const segs = 7;
-    const cone = new THREE.ConeGeometry(rad, h, segs, 1);
-    cone.translate(0, y + h * 0.42, 0);
-    // Subtle jagged Firewatch bough notches around bottom rim
-    const pos = cone.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const py = pos.getY(i);
-      if (py < y + h * 0.35) {
-        const px = pos.getX(i), pz = pos.getZ(i);
-        const wobble = 0.84 + Math.sin(Math.atan2(pz, px) * 3.0 + t * 1.9) * 0.18 + (rng() - 0.5) * 0.08;
-        pos.setX(i, px * wobble);
-        pos.setZ(i, pz * wobble);
-        pos.setY(i, py + (rng() - 0.5) * 0.024);
+  const crownCenter = new THREE.Vector3(leanX * 0.5, 0.62, leanZ * 0.5);
+  const cBot = new THREE.Color(0x6e8580);
+  const cTop = new THREE.Color(0xffffff);
+
+  // Asymmetric layered drooping needle spray cards with natural gaps between whorls
+  const whorls = 10;
+  for (let w = 0; w < whorls; w++) {
+    const f = w / (whorls - 1);
+    const y = 0.24 + f * 0.68;
+    const xBase = leanX * f;
+    const zBase = leanZ * f;
+    const nBoughs = w < 5 ? 4 : 3;
+    const bLen = (0.39 * (1 - f * 0.66) + 0.08) * (0.9 + rng() * 0.22);
+    const bWid = bLen * (0.86 + rng() * 0.24);
+    const baseAng = rng() * Math.PI * 2;
+    for (let b = 0; b < nBoughs; b++) {
+      const ang = baseAng + (b / nBoughs) * Math.PI * 2 + (rng() - 0.5) * 0.55;
+      // Drooping ~35-48 deg below horizontal so pines read lush from eye level AND overhead
+      const pitch = -Math.PI * 0.5 + 0.68 - f * 0.26 + (rng() - 0.5) * 0.16;
+      const roll = (rng() - 0.5) * 0.26;
+      const g = new THREE.PlaneGeometry(bWid, bLen, 2, 2);
+      g.translate(0, bLen * 0.44, 0);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const uy = p.getY(i) / bLen;
+        p.setZ(i, p.getZ(i) - uy * uy * bLen * 0.24); // gentle natural droop
       }
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(xBase, y + (rng() - 0.5) * 0.03, zBase),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, ang, roll, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      );
+      g.applyMatrix4(m);
+      const ng = g.index ? g.toNonIndexed() : g.clone();
+      g.dispose();
+      const np = ng.attributes.position;
+      const norms = new Float32Array(np.count * 3);
+      const cols = new Float32Array(np.count * 3);
+      const tmp = new THREE.Color();
+      const dir = new THREE.Vector3();
+      for (let i = 0; i < np.count; i++) {
+        dir.set(np.getX(i) - crownCenter.x, np.getY(i) - crownCenter.y, np.getZ(i) - crownCenter.z);
+        if (dir.lengthSq() > 1e-6) dir.normalize();
+        else dir.set(0, 1, 0);
+        dir.y = dir.y * 0.55 + 0.65;
+        dir.normalize();
+        norms[i * 3 + 0] = dir.x;
+        norms[i * 3 + 1] = dir.y;
+        norms[i * 3 + 2] = dir.z;
+        const t = Math.max(0, Math.min(1, (np.getY(i) - 0.20) / 0.78));
+        tmp.copy(cBot).lerp(cTop, t);
+        cols[i * 3 + 0] = tmp.r;
+        cols[i * 3 + 1] = tmp.g;
+        cols[i * 3 + 2] = tmp.b;
+      }
+      ng.setAttribute('normal', new THREE.BufferAttribute(norms, 3));
+      ng.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      crownParts.push(ng);
     }
-    cone.rotateY(rng() * Math.PI * 2);
-    cone.rotateX((rng() - 0.5) * 0.06);
-    cone.rotateZ((rng() - 0.5) * 0.06);
-    crownParts.push(addVertexColorGradient(cone, cBot, cTop, 0.12, 1.0));
+  }
+  // Vertical crossed crown topper cards
+  for (let k = 0; k < 2; k++) {
+    crownParts.push(
+      buildArchedCard(0.16, 0.22, 0.015, new THREE.Vector3(leanX, 0.88, leanZ), k * Math.PI * 0.5, 0, 0, crownCenter, cBot, cTop, 0.20, 1.05)
+    );
   }
 
   const barkGeo = mergeGeometries(trunkParts, false);
@@ -614,41 +815,47 @@ function buildDecidPrototype(seed) {
   const trunkParts = [];
   const leafParts = [];
 
-  const splitY = 0.38 + (rng() - 0.5) * 0.05;
-  const leanX = (rng() - 0.5) * 0.06;
-  const leanZ = (rng() - 0.5) * 0.06;
-  const mid = new THREE.Vector3(leanX, splitY, leanZ);
-  trunkParts.push(buildFlatTaperSegment(new THREE.Vector3(0, 0, 0), mid, 0.036, 0.019, 5));
+  // Slender, gracefully curved woodland trunk splitting into asymmetric sweeping limbs
+  const bendX = (rng() - 0.5) * 0.08;
+  const bendZ = (rng() - 0.5) * 0.08;
+  const splitY = 0.42 + (rng() - 0.5) * 0.05;
+  const lowMid = new THREE.Vector3(bendX * 0.5, splitY * 0.55, bendZ * 0.5);
+  const mid = new THREE.Vector3(bendX, splitY, bendZ);
+  trunkParts.push(buildFlatTaperSegment(new THREE.Vector3(0, 0, 0), lowMid, 0.032, 0.023, 5));
+  trunkParts.push(buildFlatTaperSegment(lowMid, mid, 0.023, 0.016, 5));
 
   const tips = [];
-  const nLimbs = 4;
+  const nLimbs = 5;
   for (let i = 0; i < nLimbs; i++) {
-    const ang = (i / nLimbs) * Math.PI * 2 + (rng() - 0.5) * 0.45;
-    const sp = 0.14 + rng() * 0.08;
-    const tip = new THREE.Vector3(leanX + Math.cos(ang) * sp, 0.68 + rng() * 0.14, leanZ + Math.sin(ang) * sp);
-    trunkParts.push(buildFlatTaperSegment(mid, tip, 0.015, 0.006, 4));
+    const ang = (i / nLimbs) * Math.PI * 2 + (rng() - 0.5) * 0.55;
+    const sp = 0.14 + rng() * 0.10;
+    const tip = new THREE.Vector3(bendX + Math.cos(ang) * sp, 0.68 + rng() * 0.16, bendZ + Math.sin(ang) * sp);
+    trunkParts.push(buildFlatTaperSegment(mid, tip, 0.012, 0.004, 4));
     tips.push(tip);
   }
-  const topTip = new THREE.Vector3(leanX * 0.5, 0.80 + rng() * 0.08, leanZ * 0.5);
-  trunkParts.push(buildFlatTaperSegment(mid, topTip, 0.014, 0.005, 4));
+  const topTip = new THREE.Vector3(bendX * 0.4, 0.84 + rng() * 0.08, bendZ * 0.4);
+  trunkParts.push(buildFlatTaperSegment(mid, topTip, 0.011, 0.004, 4));
   tips.push(topTip);
 
-  const cBot = new THREE.Color(0x6e605f);
+  const crownCenter = new THREE.Vector3(bendX * 0.5, 0.72, bendZ * 0.5);
+  const cBot = new THREE.Color(0x705f5d);
   const cTop = new THREE.Color(0xffffff);
+
+  // Airy crossed/angled painted leaf spray cards around each limb tip
   for (const t of tips) {
-    const clusters = 2 + Math.floor(rng() * 2);
-    for (let k = 0; k < clusters; k++) {
-      const r = 0.11 + rng() * 0.06;
-      const blob = new THREE.IcosahedronGeometry(r, 0);
-      blob.scale(1.18 + rng() * 0.25, 0.68 + rng() * 0.18, 1.12 + rng() * 0.25);
-      blob.rotateY(rng() * Math.PI * 2);
-      blob.rotateZ((rng() - 0.5) * 0.22);
-      blob.translate(
-        t.x + (rng() - 0.5) * 0.13,
-        t.y + (rng() - 0.35) * 0.10,
-        t.z + (rng() - 0.5) * 0.13
+    const cards = 4;
+    for (let k = 0; k < cards; k++) {
+      const sz = 0.24 + rng() * 0.12;
+      const off = new THREE.Vector3(
+        (rng() - 0.5) * 0.12,
+        (rng() - 0.55) * 0.09,
+        (rng() - 0.5) * 0.12
       );
-      leafParts.push(addVertexColorGradient(blob, cBot, cTop, 0.54, 0.98));
+      const pos = t.clone().add(off);
+      const rotY = (k / cards) * Math.PI + rng() * 0.9;
+      const pitch = (rng() - 0.5) * 0.65;
+      const roll = (rng() - 0.5) * 0.35;
+      leafParts.push(buildArchedCard(sz, sz, 0.03, pos, rotY, pitch, roll, crownCenter, cBot, cTop, 0.50, 1.02));
     }
   }
 
@@ -663,17 +870,15 @@ function buildDecidPrototype(seed) {
 function buildShrubPrototype(seed) {
   const rng = makeRng(seed);
   const parts = [];
-  const cBot = new THREE.Color(0x5d7068);
-  const cTop = new THREE.Color(0xb8cec4);
-  for (let i = 0; i < 6; i++) {
-    const ang = (i / 6) * Math.PI * 2 + (rng() - 0.5) * 0.4;
-    const rad = i === 0 ? 0.0 : 0.42 + rng() * 0.24;
-    const s = i === 0 ? 0.72 : 0.44 + rng() * 0.22;
-    const g = new THREE.IcosahedronGeometry(s, 0);
-    g.scale(1.15, 0.76, 1.15);
-    g.rotateY(rng() * Math.PI * 2);
-    g.translate(Math.cos(ang) * rad, s * 0.45, Math.sin(ang) * rad);
-    parts.push(addVertexColorGradient(g, cBot, cTop, 0.0, 1.1));
+  const center = new THREE.Vector3(0, 0.35, 0);
+  const cBot = new THREE.Color(0x5d726a);
+  const cTop = new THREE.Color(0xd2e6db);
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2 + (rng() - 0.5) * 0.4;
+    const rad = i < 2 ? 0.0 : 0.34 + rng() * 0.22;
+    const sz = 0.95 + rng() * 0.45;
+    const pos = new THREE.Vector3(Math.cos(ang) * rad, -0.04 + rng() * 0.10, Math.sin(ang) * rad);
+    parts.push(buildArchedCard(sz, sz * 0.85, 0.08, pos, ang + rng() * 0.6, (rng() - 0.5) * 0.55, (rng() - 0.5) * 0.3, center, cBot, cTop, 0.0, 0.95));
   }
   const merged = mergeGeometries(parts, false);
   parts.forEach(p => p.dispose());
@@ -743,33 +948,58 @@ function buildFirewatchForestAndYard(windUniform) {
     if (PLANTS.meshes[2]) PLANTS.meshes[2].visible = false;
   }
   if (PLANTS.boulders) PLANTS.boulders.visible = false;
+  if (PATIO.crowns) {
+    for (const c of PATIO.crowns) if (c) c.visible = false;
+  }
+
+  const pineTex = makePineBoughTex();
+  const leafTex = makeLeafClusterTex();
 
   const barkMat = new THREE.MeshStandardMaterial({
     color: 0x4c3738,
     roughness: 0.96,
-    flatShading: true,
+    flatShading: false,
     envMapIntensity: 0.18,
   });
   const pineMat = new THREE.MeshStandardMaterial({
-    color: 0x35645e,
+    color: 0x3f7068,
+    map: pineTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
     vertexColors: true,
-    roughness: 0.92,
-    flatShading: true,
-    envMapIntensity: 0.22,
+    roughness: 0.88,
+    flatShading: false,
+    envMapIntensity: 0.26,
   });
   const leafMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
+    map: leafTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
     vertexColors: true,
-    roughness: 0.90,
-    flatShading: true,
-    envMapIntensity: 0.24,
+    roughness: 0.86,
+    flatShading: false,
+    envMapIntensity: 0.28,
   });
   const shrubMat = new THREE.MeshStandardMaterial({
-    color: 0x3c6b5a,
+    color: 0x457563,
+    map: leafTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
     vertexColors: true,
-    roughness: 0.92,
-    flatShading: true,
-    envMapIntensity: 0.22,
+    roughness: 0.88,
+    flatShading: false,
+    envMapIntensity: 0.26,
+  });
+  const pineDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: pineTex,
+    alphaTest: 0.42,
+  });
+  const leafDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: leafTex,
+    alphaTest: 0.42,
   });
   const grassMat = new THREE.MeshStandardMaterial({
     color: 0xc2ab5d,
@@ -796,12 +1026,13 @@ function buildFirewatchForestAndYard(windUniform) {
   const pineProto = buildPinePrototype(303);
   const pineBarkInst = new THREE.InstancedMesh(pineProto.barkGeo, barkMat, pines.length);
   const pineCrownInst = new THREE.InstancedMesh(pineProto.crownGeo, pineMat, pines.length);
+  pineCrownInst.customDepthMaterial = pineDepthMat;
   pineBarkInst.castShadow = true;
   pineCrownInst.castShadow = true;
   pineCrownInst.receiveShadow = true;
   pines.forEach((t, i) => {
-    const sy = t.h * 1.08;
-    const sx = (16 + t.k * 8) * 1.15;
+    const sy = t.h * 1.12;
+    const sx = (22 + t.k * 10) * 1.25;
     dummy.position.set(t.x, t.y - 0.5, t.z);
     dummy.rotation.set(0, t.k * 6.28, 0);
     dummy.scale.set(sx, sy, sx);
@@ -817,12 +1048,13 @@ function buildFirewatchForestAndYard(windUniform) {
   const decidProto = buildDecidPrototype(505);
   const decidBarkInst = new THREE.InstancedMesh(decidProto.barkGeo, barkMat, decid.length);
   const decidLeafInst = new THREE.InstancedMesh(decidProto.leafGeo, leafMat, decid.length);
+  decidLeafInst.customDepthMaterial = leafDepthMat;
   decidBarkInst.castShadow = true;
   decidLeafInst.castShadow = true;
   decidLeafInst.receiveShadow = true;
   decid.forEach((t, i) => {
-    const sy = t.h * 1.05;
-    const sx = (22 + t.k * 12) * 1.2;
+    const sy = t.h * 1.08;
+    const sx = (24 + t.k * 12) * 1.22;
     dummy.position.set(t.x, t.y - 0.5, t.z);
     dummy.rotation.set(0, t.k * 6.28, 0);
     dummy.scale.set(sx, sy, sx);
@@ -843,6 +1075,7 @@ function buildFirewatchForestAndYard(windUniform) {
   ];
   const shrubGeo = buildShrubPrototype(717);
   const shrubInst = new THREE.InstancedMesh(shrubGeo, shrubMat, shrubCoords.length);
+  shrubInst.customDepthMaterial = leafDepthMat;
   shrubInst.castShadow = true;
   shrubInst.receiveShadow = true;
   shrubCoords.forEach(([sx, sz, sk], i) => {
