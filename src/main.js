@@ -87,8 +87,11 @@ function animating() {
   return false;
 }
 
-// 5. Initial state & deep static geometry batching (before starting render loop so Maquette never flashes Classic)
-if (RT.maquette) {
+// 5. Initial state & deep static geometry batching (before starting render loop so alternate styles never flash Classic)
+if (RT.firewatch) {
+  const { initFirewatchStyle } = await import('./systems/firewatch-style.js');
+  initFirewatchStyle();
+} else if (RT.maquette) {
   const { initMaquetteStyle } = await import('./systems/maquette-style.js');
   initMaquetteStyle();
 }
@@ -99,9 +102,10 @@ let lastDraw = 0;
 const _lPos = new THREE.Vector3(), _lQuat = new THREE.Quaternion();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
-  const busy = RT.DIRTY > 0 || WALK.on || TOUR.on || FLY.cur || RT.liveSync || TWEENS.length || RT.shadowFrames > 0 || animating();
+  const busy = RT.DIRTY > 0 || WALK.on || TOUR.on || FLY.cur || RT.liveSync || TWEENS.length || RT.shadowFrames > 0 || animating() || !!RT.styleAnimating;
   if (!busy) return; // 0 FPS idle sleep when nothing changed
   frame(dt);
+  if (RT.onStyleFrame) RT.onStyleFrame(dt);
   if (LITE) {
     const now = performance.now();
     if (now - lastDraw < FRAME_MS - 3) return;

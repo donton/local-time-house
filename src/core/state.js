@@ -48,8 +48,13 @@ function resolveMaquetteFlag() {
   if (typeof location === 'undefined') return false;
   const param = new URLSearchParams(location.search).get('style');
   if (param === 'maquette') return true;
-  if (param === 'classic' || param === 'default') return false;
+  if (param === 'firewatch' || param === 'classic' || param === 'default') return false;
   try { return localStorage.getItem('lth-style') === 'maquette'; } catch { return false; }
+}
+
+function resolveFirewatchFlag() {
+  if (typeof location === 'undefined') return false;
+  return new URLSearchParams(location.search).get('style') === 'firewatch';
 }
 
 // Shared mutable runtime state across modules (avoids ES module live-binding reassignment issues)
@@ -77,11 +82,14 @@ export const RT = {
   grounds: [],
   lastFound: -1,
   maquette: resolveMaquetteFlag(),
+  firewatch: resolveFirewatchFlag(),
   renderScene: null,
   onResize: null,
   onThemeUpdate: null,
   onSunUpdate: null,
   onSeasonUpdate: null,
+  styleAnimating: false,
+  onStyleFrame: null,
   maquetteReady: Promise.resolve(),
 };
 
