@@ -128,18 +128,17 @@ function getMoodPalette(season, sunHour, night) {
     fogDensity: 0.0022 + duskT * 0.0005,
     sunCol,
     sunDisc: lerpColor(new THREE.Color(), 0xfffaf0, 0xfff0cc, duskT),
-    sunI: 3.45 - duskT * 0.35,
+    sunI: 3.95 - duskT * 0.40,
     hemiSky,
     hemiGround,
-    hemiI: 0.66 - duskT * 0.14,
+    hemiI: 0.44 - duskT * 0.08,
     fillCol: lerpColor(new THREE.Color(), 0x92b4db, 0x8c9bc4, duskT),
     fillI: 0.0,
-    exposure: 1.12 + duskT * 0.05,
+    exposure: 1.12 + duskT * 0.04,
     stars: Math.max(0, (duskT - 0.65) / 0.35) * 0.45,
     ridgeCols,
     // Keep fake warm interior glow lights OFF during full daylight; fade them in only at twilight/dusk
-    glowScale: Math.max(0, (duskT - 0.58) / 0.42) * 0.85,
-    windowDayScale: Math.max(0.28, 1.0 - duskT * 0.62),
+    glowScale: Math.max(0, (duskT - 0.62) / 0.38) * 0.85,
     moteCol: lerpColor(new THREE.Color(), 0xfff2cc, 0xffd584, duskT),
     moteOpacity: 0.14 + duskT * 0.28,
   };
@@ -487,7 +486,7 @@ function styleMaterials(styleUniforms) {
   tintMat('skirt', 0x423e54, 0.86, 0.0, 0.26, 0.10, 0.24);       // Vertical deck skirt boards
   tintMat('frame', 0x2a2d3a, 0.36, 0.38, 0.72, 0.12, 0.14);      // Crisp satin-gloss dark slate frames
   tintMat('steel', 0x2a2d3a, 0.36, 0.38, 0.72, 0.12, 0.14);
-  tintMat('chalk', 0xf4e8d4, 0.94, 0.0, 0.16, 0.04, 0.03);       // Warm matte cream plaster (respects real window shadows)
+  tintMat('chalk', 0xf4e8d4, 0.94, 0.0, 0.12, 0.0, 0.0);         // Warm matte cream plaster (pure real sunlight & shadows)
   tintMat('gravel', 0x8e836a, 0.96, 0.0, 0.16, 0.0, 0.10);       // Soft earthy mossy drip-strip (less sharp cutout edge)
 
   // Soften the parked EV sedan & charger post so they blend naturally into the Firewatch palette
@@ -609,21 +608,7 @@ function styleMaterials(styleUniforms) {
   addGlow(G.ground, 8.8, 5.4, 8.5, 20);
   addGlow(G.loft, 32.9, LV.LOFT + 4.2, 13.6, 16);
 
-  // Daytime window-opening sky/sun bounce lights (short range, quadratic falloff so brightness naturally drops off away from windows)
-  const windowLights = [];
-  const addWinLight = (parent, x, y, z, dist = 13, baseI = 18.0) => {
-    const L = new THREE.PointLight(0xf6f0e4, baseI, dist, 2.0);
-    L.position.set(x, y, z);
-    L.userData.baseI = baseI;
-    parent.add(L);
-    windowLights.push(L);
-  };
-  addWinLight(G.loft, 32.9, LV.LOFT + 5.0, 15.6, 14, 16.0);   // primary bedroom dormer south window
-  addWinLight(G.ground, 6.2, 4.2, 25.4, 13, 15.0);             // living wing south window
-  addWinLight(G.ground, 15.8, 4.8, 18.2, 14, 14.0);            // dining / entry glass slider
-  addWinLight(G.ground, 46.2, 4.4, 9.0, 11, 11.0);             // office east window
-
-  return { glowLights, windowLights };
+  return glowLights;
 }
 
 /* =====================================================================
@@ -1955,10 +1940,10 @@ export function initFirewatchStyle() {
   // Position cool opposite fill light so the front south-east facade catches luminous blue-slate bounce
   fill.position.set(16, 12, 22);
 
-  // Sweet spot between velvety outdoor tree shadows and crisp indoor window sun shafts
-  sun.shadow.radius = 3.2;
-  sun.shadow.bias = -0.0003;
-  sun.shadow.normalBias = 0.02;
+  // Crisp architectural shadows so window frames & mullions cast authentic sun patches inside
+  sun.shadow.radius = 2.0;
+  sun.shadow.bias = -0.00025;
+  sun.shadow.normalBias = 0.015;
 
   const windUniform = { value: 0 };
   const styleUniforms = {
@@ -1971,7 +1956,7 @@ export function initFirewatchStyle() {
   const ridgeRings = buildRidgeRings();
   const clouds = buildStylizedClouds();
   const motes = buildAtmosphereMotes();
-  const { glowLights, windowLights } = styleMaterials(styleUniforms);
+  const glowLights = styleMaterials(styleUniforms);
   const forest = buildFirewatchForestAndYard(windUniform, styleUniforms);
 
   // Gentle cool-warm atmospheric fog
@@ -2036,15 +2021,6 @@ export function initFirewatchStyle() {
       glowLights[3].visible = showLoft && gs > 0.01;
       glowLights[3].intensity = showLoft ? 2.4 * gs : 0;
     }
-
-    const wds = m.windowDayScale || 0;
-    const wCol = m.sunCol.clone().lerp(m.hemiSky, 0.55);
-    windowLights.forEach((L, i) => {
-      const isLoftL = i === 0;
-      L.visible = wds > 0.01 && (!isLoftL || showLoft);
-      L.color.copy(wCol);
-      L.intensity = L.userData.baseI * wds;
-    });
 
     motes.mat.color.copy(m.moteCol);
     motes.mat.opacity = m.moteOpacity;
