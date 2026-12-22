@@ -290,22 +290,26 @@ document.getElementById('btn-reset').addEventListener('click', () => { camera.po
 
 const stClassic = document.getElementById('st-classic');
 const stMaquette = document.getElementById('st-maquette');
-if (stClassic) stClassic.setAttribute('aria-pressed', String(!RT.maquette));
-if (stMaquette) stMaquette.setAttribute('aria-pressed', String(!!RT.maquette));
-function setRenderStyle(useMaquette) {
-  if (!!useMaquette === !!RT.maquette) return;
+const stFirewatch = document.getElementById('st-firewatch');
+const currentStyle = RT.firewatch ? 'firewatch' : RT.maquette ? 'maquette' : 'classic';
+if (stClassic) stClassic.setAttribute('aria-pressed', String(currentStyle === 'classic'));
+if (stMaquette) stMaquette.setAttribute('aria-pressed', String(currentStyle === 'maquette'));
+if (stFirewatch) stFirewatch.setAttribute('aria-pressed', String(currentStyle === 'firewatch'));
+function setRenderStyle(next) {
+  if (next === currentStyle) return;
   try {
-    if (useMaquette) localStorage.setItem('lth-style', 'maquette');
-    else localStorage.removeItem('lth-style');
+    if (next === 'classic') localStorage.removeItem('lth-style');
+    else localStorage.setItem('lth-style', next);
   } catch {}
-  try { window.posthog?.capture?.('render_style_changed', { style: useMaquette ? 'maquette' : 'classic' }); } catch {}
+  try { window.posthog?.capture?.('render_style_changed', { style: next }); } catch {}
   const u = new URL(location.href);
-  if (useMaquette) u.searchParams.set('style', 'maquette');
-  else u.searchParams.delete('style');
+  if (next === 'classic') u.searchParams.delete('style');
+  else u.searchParams.set('style', next);
   location.assign(u.toString());
 }
-stClassic?.addEventListener('click', () => setRenderStyle(false));
-stMaquette?.addEventListener('click', () => setRenderStyle(true));
+stClassic?.addEventListener('click', () => setRenderStyle('classic'));
+stMaquette?.addEventListener('click', () => setRenderStyle('maquette'));
+stFirewatch?.addEventListener('click', () => setRenderStyle('firewatch'));
 
 // Wire Timeline & Build mode buttons through MODES (supporting dynamic import() lazy loading)
 document.getElementById('btn-timeline').addEventListener('click', () => MODES.enterTimeline());

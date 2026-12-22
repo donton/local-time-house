@@ -366,39 +366,116 @@ function buildAtmosphereMotes() {
 /* =====================================================================
    4. STYLIZED MATERIAL PALETTE, TREES, SMOKE & INTERIOR AMBER GLOW
    ===================================================================== */
-function styleMaterials() {
+function buildSoftPillow(w, h, d, mat, room) {
+  const g = new THREE.SphereGeometry(0.5, 14, 10);
+  g.scale(w, h, d);
+  const m = new THREE.Mesh(g, mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  m.userData = { room };
+  return m;
+}
+
+function buildCozyInteriors() {
+  const rustMat = new THREE.MeshStandardMaterial({ color: 0xb8523d, roughness: 0.92, envMapIntensity: 0.22 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf2e6d0, roughness: 0.94, envMapIntensity: 0.22 });
+  const ochreMat = new THREE.MeshStandardMaterial({ color: 0xd9a14a, roughness: 0.92, envMapIntensity: 0.22 });
+  const sageMat = new THREE.MeshStandardMaterial({ color: 0x628070, roughness: 0.93, envMapIntensity: 0.22 });
+
+  // Living room L-sectional sofa (matches stair-and-living.js SOFA coordinates)
+  const ys = LV.SUNKEN + 1.5; // seat top
+  const p1 = buildSoftPillow(1.55, 1.15, 0.55, rustMat, 'living');
+  p1.position.set(4.55, ys + 0.52, 18.05);
+  p1.rotation.set(-0.22, 0.28, 0.05);
+  G.ground.add(p1);
+
+  const p2 = buildSoftPillow(1.38, 1.02, 0.50, creamMat, 'living');
+  p2.position.set(5.95, ys + 0.46, 17.92);
+  p2.rotation.set(-0.18, -0.18, -0.04);
+  G.ground.add(p2);
+
+  const p3 = buildSoftPillow(1.45, 1.08, 0.52, ochreMat, 'living');
+  p3.position.set(4.15, ys + 0.50, 21.85);
+  p3.rotation.set(0.05, Math.PI * 0.5 - 0.16, -0.22);
+  G.ground.add(p3);
+
+  // Folded cream wool throw draped loosely across the west sofa arm
+  const sofaThrow = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.22, 1.55), creamMat);
+  sofaThrow.position.set(4.18, ys + 0.08, 22.95);
+  sofaThrow.rotation.y = 0.08;
+  sofaThrow.castShadow = true;
+  sofaThrow.receiveShadow = true;
+  sofaThrow.userData = { room: 'living' };
+  G.ground.add(sofaThrow);
+
+  const sofaThrowEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.45, 10).rotateZ(Math.PI / 2), creamMat);
+  sofaThrowEdge.position.set(4.18, ys + 0.06, 23.72);
+  sofaThrowEdge.rotation.y = 0.08;
+  sofaThrowEdge.userData = { room: 'living' };
+  G.ground.add(sofaThrowEdge);
+
+  // Primary bedroom king bed (matches loft-and-roof.js bedSized(g, 32.9, 5.97, [76/12, 80/12], LV.LOFT, 'bedroom'))
+  const by = LV.LOFT + 1.85; // mattress top
+  const bzHead = 5.97 + 0.25;
+  for (const dx of [-1.52, 1.52]) {
+    const sp = buildSoftPillow(2.35, 0.62, 1.35, creamMat, 'bedroom');
+    sp.position.set(32.9 + dx, by + 0.34, bzHead + 0.85);
+    sp.rotation.x = 0.18;
+    G.loft.add(sp);
+  }
+  const bp1 = buildSoftPillow(1.55, 0.72, 0.95, rustMat, 'bedroom');
+  bp1.position.set(32.9 - 1.15, by + 0.38, bzHead + 1.62);
+  bp1.rotation.set(0.28, 0.14, 0.04);
+  G.loft.add(bp1);
+
+  const bp2 = buildSoftPillow(1.45, 0.68, 0.90, sageMat, 'bedroom');
+  bp2.position.set(32.9 + 1.12, by + 0.36, bzHead + 1.58);
+  bp2.rotation.set(0.24, -0.16, -0.05);
+  G.loft.add(bp2);
+
+  // Soft folded woven throw across the foot of the king bed
+  const bedThrow = new THREE.Mesh(new THREE.BoxGeometry(6.48, 0.18, 2.05), ochreMat);
+  bedThrow.position.set(32.9, by + 0.11, bzHead + 5.35);
+  bedThrow.castShadow = true;
+  bedThrow.receiveShadow = true;
+  bedThrow.userData = { room: 'bedroom' };
+  G.loft.add(bedThrow);
+}
+
+function styleMaterials(styleUniforms) {
   // Keep original architectural maps (vertical siding boards, standing-seam roof lines, deck planks, skirt boards)
-  // and simply re-tint them into the calm Firewatch palette.
-  const tintMat = (name, hex, rough = 0.86, metal = 0.0, envI = 0.34) => {
+  // and simply re-tint them into the calm Firewatch + Toy Story tactile palette.
+  const tintMat = (name, hex, rough = 0.86, metal = 0.0, envI = 0.34, rim = 0.0, lift = 0.0) => {
     const m = MATS[name];
     if (!m) return;
     m.color.setHex(hex);
     m.roughness = rough;
     m.metalness = metal;
     m.envMapIntensity = envI;
+    if (styleUniforms && (rim > 0 || lift > 0)) applyStylizedShading(m, styleUniforms, rim, lift);
     m.needsUpdate = true;
   };
 
-  tintMat('siding', 0xa83b32, 0.84, 0.0, 0.28);      // Warm terracotta oxblood board-and-batten
-  tintMat('sidingWood', 0xe8b578, 0.78, 0.0, 0.32);  // Sunlit honey pine wing boards
-  tintMat('deck', 0xdba062, 0.78, 0.0, 0.30);        // Warm amber deck planks
-  tintMat('roof', 0xc44b42, 0.50, 0.22, 0.54);       // Coral-crimson standing-seam roof
-  tintMat('soffit', 0x9c3b34, 0.68, 0.12, 0.38);
-  tintMat('membrane', 0x454759, 0.86, 0.05, 0.28);   // Slate-violet flat roof
-  tintMat('foundation', 0x4b475e, 0.90, 0.0, 0.26);  // Dusty indigo-slate foundation
-  tintMat('skirt', 0x423e54, 0.86, 0.0, 0.26);       // Vertical deck skirt boards
-  tintMat('frame', 0x2a2d3a, 0.48, 0.28, 0.58);      // Crisp dark slate frames
-  tintMat('steel', 0x2a2d3a, 0.48, 0.28, 0.58);
-  tintMat('chalk', 0xf4e8d4, 0.92, 0.0, 0.30);       // Warm cream plaster
-  tintMat('gravel', 0xc4ab90, 0.94, 0.0, 0.20);      // Warm dusty earth gravel
+  tintMat('siding', 0xa83b32, 0.85, 0.0, 0.28, 0.13, 0.20);      // Warm terracotta oxblood board-and-batten
+  tintMat('sidingWood', 0xf0ba7c, 0.78, 0.0, 0.34, 0.14, 0.18);  // Sunlit honey pine wing boards (Toy Story warm amber)
+  tintMat('deck', 0xe2a665, 0.78, 0.0, 0.32, 0.14, 0.18);        // Warm amber deck planks
+  tintMat('roof', 0xc44b42, 0.46, 0.24, 0.58, 0.16, 0.16);       // Coral-crimson standing-seam roof
+  tintMat('soffit', 0x9c3b34, 0.68, 0.12, 0.38, 0.10, 0.20);
+  tintMat('membrane', 0x454759, 0.86, 0.05, 0.28, 0.12, 0.22);   // Slate-violet flat roof
+  tintMat('foundation', 0x4b475e, 0.90, 0.0, 0.26, 0.10, 0.24);  // Dusty indigo-slate foundation
+  tintMat('skirt', 0x423e54, 0.86, 0.0, 0.26, 0.10, 0.24);       // Vertical deck skirt boards
+  tintMat('frame', 0x2a2d3a, 0.36, 0.38, 0.72, 0.12, 0.14);      // Crisp satin-gloss dark slate frames
+  tintMat('steel', 0x2a2d3a, 0.36, 0.38, 0.72, 0.12, 0.14);
+  tintMat('chalk', 0xf4e8d4, 0.94, 0.0, 0.28, 0.08, 0.14);       // Warm matte cream plaster
+  tintMat('gravel', 0xc4ab90, 0.94, 0.0, 0.20, 0.0, 0.0);        // Warm dusty earth gravel
 
-  // Crisp glossy twilight-tinted windows letting warm amber interiors shine
+  // Crisp glossy twilight-tinted windows letting warm amber interiors shine (Toy Story wood-vs-glass contrast)
   if (MATS.glass) {
     MATS.glass.color.setHex(0x324d69);
-    MATS.glass.roughness = 0.08;
-    MATS.glass.metalness = 0.22;
-    MATS.glass.opacity = 0.30;
-    MATS.glass.envMapIntensity = 1.45;
+    MATS.glass.roughness = 0.06;
+    MATS.glass.metalness = 0.26;
+    MATS.glass.opacity = 0.28;
+    MATS.glass.envMapIntensity = 1.60;
     MATS.glass.needsUpdate = true;
   }
 
@@ -408,6 +485,24 @@ function styleMaterials() {
     PATIO.brickMat.roughness = 0.84;
     PATIO.brickMat.metalness = 0.0;
     PATIO.brickMat.needsUpdate = true;
+  }
+
+  // Soften the faceted purple allium flower heads on the patio edge to muted painterly lavender
+  if (PATIO.grp) {
+    const seen = new Set();
+    PATIO.grp.traverse(obj => {
+      if (obj.isMesh && obj.material?.color?.getHex?.() === 0x8e6fc9 && !seen.has(obj.material)) {
+        seen.add(obj.material);
+        obj.material.color.setHex(0x9484ba);
+        obj.material.roughness = 0.90;
+        obj.material.flatShading = false;
+        if (styleUniforms) applyStylizedShading(obj.material, styleUniforms, 0.22, 0.26);
+        obj.material.needsUpdate = true;
+      }
+      if (obj.isMesh && obj.material?.color?.getHex?.() === 0x9484ba && obj.geometry) {
+        obj.geometry.computeVertexNormals();
+      }
+    });
   }
 
   // Soften firepit smoke sprites into fluffy illustrated puffs
@@ -446,17 +541,21 @@ function styleMaterials() {
     BOLLARD_HALOS.material.needsUpdate = true;
   }
 
+  // Additive cozy interior storytelling accents (pillows & folded throws)
+  buildCozyInteriors();
+
   // Soft warm amber interior bounce lights so rooms glow like a lantern at dusk
   const glowLights = [];
   const addGlow = (parent, x, y, z, dist = 18) => {
-    const L = new THREE.PointLight(0xffa142, 3.2, dist, 1.6);
+    const L = new THREE.PointLight(0xffa94d, 3.6, dist, 1.55);
     L.position.set(x, y, z);
     parent.add(L);
     glowLights.push(L);
   };
-  addGlow(G.loft, 32.0, LV.LOFT + 5.2, 11.4, 20);
-  addGlow(G.ground, 9.5, 4.4, 21.8, 17);
-  addGlow(G.ground, 8.8, 5.4, 8.5, 18);
+  addGlow(G.loft, 32.0, LV.LOFT + 5.2, 11.4, 22);
+  addGlow(G.ground, 9.5, 4.4, 21.8, 19);
+  addGlow(G.ground, 8.8, 5.4, 8.5, 20);
+  addGlow(G.loft, 32.9, LV.LOFT + 4.2, 13.6, 16); // gentle dormer window warm bounce
 
   return glowLights;
 }
@@ -576,7 +675,7 @@ transformed.z += cos(fwPhase * 0.82 + 1.3) * ${(amp * 0.6).toFixed(4)} * fwH * f
       );
   };
   mat.customProgramCacheKey = () =>
-    `${prevKey ? prevKey() + '_' : ''}fwWind_${amp}_${heightScale}${mat.userData?.extLights ? '_ext' : ''}`;
+    `${prevKey ? prevKey.call(mat) + '_' : ''}fwWind_${amp}_${heightScale}${mat.userData?.extLights ? '_ext' : ''}`;
   mat.needsUpdate = true;
 }
 
@@ -610,7 +709,38 @@ outgoingLight += uFwRimCol * fwFres * fwSkyUp * ${rimStrength.toFixed(3)};
       );
   };
   mat.customProgramCacheKey = () =>
-    `${prevKey ? prevKey() + '_' : ''}fwStyle_${rimStrength.toFixed(2)}_${liftStrength.toFixed(2)}${mat.userData?.extLights ? '_ext' : ''}`;
+    `${prevKey ? prevKey.call(mat) + '_' : ''}fwStyle_${rimStrength.toFixed(2)}_${liftStrength.toFixed(2)}${mat.userData?.extLights ? '_ext' : ''}`;
+  mat.needsUpdate = true;
+}
+
+function applyGroundDistanceFog(mat, uniforms) {
+  if (!mat || mat.userData?._fwGroundFog) return;
+  mat.userData = mat.userData || {};
+  mat.userData._fwGroundFog = true;
+  const prevOBC = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (shader, r) => {
+    if (prevOBC) prevOBC(shader, r);
+    shader.uniforms.uFwFogNearCol = uniforms.fogNearCol;
+    shader.uniforms.uFwFogFarCol = uniforms.fogFarCol;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uFwFogNearCol;\nuniform vec3 uFwFogFarCol;'
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `// True Firewatch posterized distance gradient so hillsides melt into the slate-blue ridge rings
+float fwDist = length(vViewPosition);
+float fwMidT = smoothstep(26.0, 92.0, fwDist) * 0.38;
+float fwFarT = smoothstep(72.0, 175.0, fwDist) * 0.62;
+outgoingLight = mix(outgoingLight, uFwFogNearCol, fwMidT);
+outgoingLight = mix(outgoingLight, uFwFogFarCol, fwFarT);
+#include <opaque_fragment>`
+      );
+  };
+  mat.customProgramCacheKey = () =>
+    `${prevKey ? prevKey.call(mat) + '_' : ''}fwGroundFog${mat.userData?.extLights ? '_ext' : ''}`;
   mat.needsUpdate = true;
 }
 
@@ -936,31 +1066,29 @@ function buildShrubPrototype(seed) {
 }
 
 function buildMossyBoulderGeometry(idx, bk) {
-  const g = new THREE.IcosahedronGeometry(1.45 * bk, 1);
+  const g = new THREE.IcosahedronGeometry(1.45 * bk, 2);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const w = 1.0 + 0.18 * Math.sin(x * 1.4 + idx * 2.1) * Math.cos(z * 1.3 - idx);
-    pos.setXYZ(i, x * w * 1.14, y * w * 0.62, z * w * 0.96);
+    const w = 1.0 + 0.14 * Math.sin(x * 1.4 + idx * 2.1) * Math.cos(z * 1.3 - idx);
+    pos.setXYZ(i, x * w * 1.14, y * w * 0.58, z * w * 0.96);
   }
-  const nGeo = g.toNonIndexed();
-  g.dispose();
-  nGeo.computeVertexNormals();
-  const nPos = nGeo.attributes.position;
-  const norm = nGeo.attributes.normal;
+  g.computeVertexNormals();
+  const nPos = g.attributes.position;
+  const norm = g.attributes.normal;
   const cols = new Float32Array(nPos.count * 3);
-  const stoneC = new THREE.Color(0x6f737d);
-  const mossC = new THREE.Color(0x5f745c);
+  const stoneC = new THREE.Color(0x6e7380);
+  const mossC = new THREE.Color(0x5e7861);
   const tmp = new THREE.Color();
   for (let i = 0; i < nPos.count; i++) {
-    const up = Math.max(0, Math.min(1, (norm.getY(i) - 0.55) / 0.35));
-    tmp.copy(stoneC).lerp(mossC, up * 0.62);
+    const up = Math.max(0, Math.min(1, (norm.getY(i) - 0.50) / 0.38));
+    tmp.copy(stoneC).lerp(mossC, up * 0.68);
     cols[i * 3 + 0] = tmp.r;
     cols[i * 3 + 1] = tmp.g;
     cols[i * 3 + 2] = tmp.b;
   }
-  nGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  return nGeo;
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return g;
 }
 
 function drawWrapped(g, s, x, y, fn) {
@@ -1261,11 +1389,13 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     groundMat.bumpMap = makeGroundBumpTex();
     groundMat.bumpScale = 0.045;
     groundMat.roughness = 0.96;
+    applyGroundDistanceFog(groundMat, styleUniforms);
     groundMat.needsUpdate = true;
   }
   if (clearMat) {
     clearMat.map = makeMeadowGroundTex();
     clearMat.roughness = 0.94;
+    applyGroundDistanceFog(clearMat, styleUniforms);
     clearMat.needsUpdate = true;
   }
   const driveMesh = LAND.children.find(
@@ -1357,7 +1487,7 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     color: 0xffffff,
     vertexColors: true,
     roughness: 0.90,
-    flatShading: true,
+    flatShading: false,
     envMapIntensity: 0.26,
   });
   for (const m of [barkMat, pineMat, leafMat, shrubMat, grassMat, fallenLeavesMat, boulderMat]) exteriorLightsOnly(m);
@@ -1717,12 +1847,14 @@ export function initFirewatchStyle() {
   const styleUniforms = {
     rimCol: { value: new THREE.Color(0xcbd9e8) },
     liftCol: { value: new THREE.Color(0x3b5868) },
+    fogNearCol: { value: new THREE.Color(0x3a5264) },
+    fogFarCol: { value: new THREE.Color(0x7c8ea4) },
   };
   const { skyMat } = buildSkyDome();
   const ridgeRings = buildRidgeRings();
   const clouds = buildStylizedClouds();
   const motes = buildAtmosphereMotes();
-  const glowLights = styleMaterials();
+  const glowLights = styleMaterials(styleUniforms);
   const forest = buildFirewatchForestAndYard(windUniform, styleUniforms);
 
   // Gentle cool-warm atmospheric fog
@@ -1743,6 +1875,10 @@ export function initFirewatchStyle() {
     if (RT.nightOn) styleUniforms.rimCol.value.multiplyScalar(0.32);
     styleUniforms.liftCol.value.copy(m.hemiGround).lerp(new THREE.Color(RT.nightOn ? 0x253252 : 0x355c63), 0.55);
     if (RT.nightOn) styleUniforms.liftCol.value.multiplyScalar(0.45);
+
+    // Sync posterized terrain gradient fog colors directly to the nearest ridge rings
+    styleUniforms.fogNearCol.value.setHex(m.ridgeCols[0]);
+    styleUniforms.fogFarCol.value.setHex(m.ridgeCols[2]);
 
     scene.background = m.fog.clone();
     if (scene.fog?.isFogExp2) {
@@ -1768,11 +1904,15 @@ export function initFirewatchStyle() {
 
     const showLoft = state.floors !== 'ground';
     const isCut = state.walls === 'cutaway' || !state.roof;
-    const gs = m.glowScale * (isCut ? 0.45 : 1.0);
+    const gs = m.glowScale * (isCut ? 0.52 : 1.0);
     glowLights[0].visible = showLoft;
-    glowLights[0].intensity = showLoft ? 4.2 * gs : 0;
-    glowLights[1].intensity = 3.4 * gs;
-    glowLights[2].intensity = 2.8 * gs;
+    glowLights[0].intensity = showLoft ? 4.6 * gs : 0;
+    glowLights[1].intensity = 3.8 * gs;
+    glowLights[2].intensity = 3.0 * gs;
+    if (glowLights[3]) {
+      glowLights[3].visible = showLoft;
+      glowLights[3].intensity = showLoft ? 2.4 * gs : 0;
+    }
 
     motes.mat.color.copy(m.moteCol);
     motes.mat.opacity = m.moteOpacity;

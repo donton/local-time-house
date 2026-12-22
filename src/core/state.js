@@ -54,7 +54,10 @@ function resolveMaquetteFlag() {
 
 function resolveFirewatchFlag() {
   if (typeof location === 'undefined') return false;
-  return new URLSearchParams(location.search).get('style') === 'firewatch';
+  const param = new URLSearchParams(location.search).get('style');
+  if (param === 'firewatch') return true;
+  if (param === 'maquette' || param === 'classic' || param === 'default') return false;
+  try { return localStorage.getItem('lth-style') === 'firewatch'; } catch { return false; }
 }
 
 // Shared mutable runtime state across modules (avoids ES module live-binding reassignment issues)
