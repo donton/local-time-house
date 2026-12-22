@@ -9,7 +9,7 @@ import { RT, state, smoke, markShadows, wake } from '../core/state.js';
 import { MATS, exteriorLightsOnly } from '../core/materials.js';
 import { G } from '../house/site-and-floors.js';
 import { hemi, sun, fill } from '../house/lighting.js';
-import { LAND, CX, CZ, PATIO_AT, nearDrive, terrainY, TREES, decid, pines, trunks, canopies, twigs, cones, groundMat, clearMat, PLANTS, BOLLARD_HALOS } from '../landscape/terrain-and-trees.js';
+import { LAND, CX, CZ, PATIO_AT, nearDrive, terrainY, TREES, decid, pines, trunks, canopies, twigs, cones, groundMat, clearMat, PLANTS, BOLLARD_HALOS, CAR } from '../landscape/terrain-and-trees.js';
 import { PATIO } from '../landscape/outdoor-living.js';
 import { renderer, scene, camera } from '../core/renderer.js';
 
@@ -60,12 +60,12 @@ function getMoodPalette(season, sunHour, night) {
       sunCol: new THREE.Color(0x9fb8e8),
       sunDisc: new THREE.Color(0xfff2dc),
       sunI: 0.25,
-      hemiSky: new THREE.Color(0x4b5c8a),
-      hemiGround: new THREE.Color(0x1e1d2e),
-      hemiI: 0.58,
-      fillCol: new THREE.Color(0x526996),
-      fillI: 0.22,
-      exposure: 1.14,
+      hemiSky: new THREE.Color(0x566a9e),
+      hemiGround: new THREE.Color(0x232438),
+      hemiI: 0.76,
+      fillCol: new THREE.Color(0x5e76a8),
+      fillI: 0.36,
+      exposure: 1.16,
       stars: 1.0,
       ridgeCols: [0x141c32, 0x1a243e, 0x222c4a, 0x293354],
       glowScale: 1.0,
@@ -127,13 +127,13 @@ function getMoodPalette(season, sunHour, night) {
     fogDensity: 0.0022 + duskT * 0.0005,
     sunCol,
     sunDisc: lerpColor(new THREE.Color(), 0xfffaf0, 0xfff0cc, duskT),
-    sunI: 2.45 - duskT * 0.25,
+    sunI: 2.25 - duskT * 0.22,
     hemiSky,
     hemiGround,
-    hemiI: 1.30 - duskT * 0.10,
+    hemiI: 1.44 - duskT * 0.08,
     fillCol: lerpColor(new THREE.Color(), 0x92b4db, 0x8c9bc4, duskT),
-    fillI: 0.78,
-    exposure: 1.08 + duskT * 0.04,
+    fillI: 0.88,
+    exposure: 1.09 + duskT * 0.04,
     stars: Math.max(0, (duskT - 0.65) / 0.35) * 0.45,
     ridgeCols,
     glowScale: 0.35 + duskT * 0.55,
@@ -399,20 +399,26 @@ function buildCozyInteriors() {
   p3.rotation.set(0.05, Math.PI * 0.5 - 0.16, -0.22);
   G.ground.add(p3);
 
-  // Folded cream wool throw draped loosely across the west sofa arm
-  const sofaThrow = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.22, 1.55), creamMat);
-  sofaThrow.position.set(4.18, ys + 0.08, 22.95);
-  sofaThrow.rotation.y = 0.08;
+  // Soft folded cream wool throw draped over the visible north sofa seat edge
+  const sofaThrowGeo = (() => {
+    const s = new THREE.Shape();
+    const w = 1.95, d = 1.55, r = 0.28;
+    s.moveTo(-w/2 + r, -d/2); s.lineTo(w/2 - r, -d/2); s.quadraticCurveTo(w/2, -d/2, w/2, -d/2 + r);
+    s.lineTo(w/2, d/2 - r); s.quadraticCurveTo(w/2, d/2, w/2 - r, d/2);
+    s.lineTo(-w/2 + r, d/2); s.quadraticCurveTo(-w/2, d/2, -w/2, d/2 - r);
+    s.lineTo(-w/2, -d/2 + r); s.quadraticCurveTo(-w/2, -d/2, -w/2 + r, -d/2);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.10, bevelSize: 0.12, bevelSegments: 4 });
+    g.rotateX(-Math.PI / 2);
+    g.computeVertexNormals();
+    return g;
+  })();
+  const sofaThrow = new THREE.Mesh(sofaThrowGeo, creamMat);
+  sofaThrow.position.set(7.55, ys + 0.02, 18.88);
+  sofaThrow.rotation.y = -0.14;
   sofaThrow.castShadow = true;
   sofaThrow.receiveShadow = true;
   sofaThrow.userData = { room: 'living' };
   G.ground.add(sofaThrow);
-
-  const sofaThrowEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.45, 10).rotateZ(Math.PI / 2), creamMat);
-  sofaThrowEdge.position.set(4.18, ys + 0.06, 23.72);
-  sofaThrowEdge.rotation.y = 0.08;
-  sofaThrowEdge.userData = { room: 'living' };
-  G.ground.add(sofaThrowEdge);
 
   // Primary bedroom king bed (matches loft-and-roof.js bedSized(g, 32.9, 5.97, [76/12, 80/12], LV.LOFT, 'bedroom'))
   const by = LV.LOFT + 1.85; // mattress top
@@ -433,9 +439,21 @@ function buildCozyInteriors() {
   bp2.rotation.set(0.24, -0.16, -0.05);
   G.loft.add(bp2);
 
-  // Soft folded woven throw across the foot of the king bed
-  const bedThrow = new THREE.Mesh(new THREE.BoxGeometry(6.48, 0.18, 2.05), ochreMat);
-  bedThrow.position.set(32.9, by + 0.11, bzHead + 5.35);
+  // Soft rounded woven throw across the foot of the king bed
+  const bedThrowGeo = (() => {
+    const s = new THREE.Shape();
+    const w = 6.25, d = 1.95, r = 0.36;
+    s.moveTo(-w/2 + r, -d/2); s.lineTo(w/2 - r, -d/2); s.quadraticCurveTo(w/2, -d/2, w/2, -d/2 + r);
+    s.lineTo(w/2, d/2 - r); s.quadraticCurveTo(w/2, d/2, w/2 - r, d/2);
+    s.lineTo(-w/2 + r, d/2); s.quadraticCurveTo(-w/2, d/2, -w/2, d/2 - r);
+    s.lineTo(-w/2, -d/2 + r); s.quadraticCurveTo(-w/2, -d/2, -w/2 + r, -d/2);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.10, bevelSize: 0.14, bevelSegments: 4 });
+    g.rotateX(-Math.PI / 2);
+    g.computeVertexNormals();
+    return g;
+  })();
+  const bedThrow = new THREE.Mesh(bedThrowGeo, ochreMat);
+  bedThrow.position.set(32.9, by + 0.04, bzHead + 5.35);
   bedThrow.castShadow = true;
   bedThrow.receiveShadow = true;
   bedThrow.userData = { room: 'bedroom' };
@@ -467,7 +485,38 @@ function styleMaterials(styleUniforms) {
   tintMat('frame', 0x2a2d3a, 0.36, 0.38, 0.72, 0.12, 0.14);      // Crisp satin-gloss dark slate frames
   tintMat('steel', 0x2a2d3a, 0.36, 0.38, 0.72, 0.12, 0.14);
   tintMat('chalk', 0xf4e8d4, 0.94, 0.0, 0.28, 0.08, 0.14);       // Warm matte cream plaster
-  tintMat('gravel', 0xc4ab90, 0.94, 0.0, 0.20, 0.0, 0.0);        // Warm dusty earth gravel
+  tintMat('gravel', 0x8e836a, 0.96, 0.0, 0.16, 0.0, 0.10);       // Soft earthy mossy drip-strip (less sharp cutout edge)
+
+  // Soften the parked EV sedan & charger post so they blend naturally into the Firewatch palette
+  if (CAR?.paint) {
+    CAR.paint.color.setHex(0xebe2d2);
+    CAR.paint.roughness = 0.36;
+    CAR.paint.metalness = 0.08;
+    CAR.paint.envMapIntensity = 0.55;
+    if (styleUniforms) applyStylizedShading(CAR.paint, styleUniforms, 0.18, 0.18);
+    CAR.paint.needsUpdate = true;
+  }
+  if (CAR?.car) {
+    CAR.car.traverse(ch => {
+      if (ch.isMesh && ch.material?.color?.getHex?.() === 0x141b21) {
+        ch.material.color.setHex(0x283647);
+        ch.material.roughness = 0.18;
+        ch.material.metalness = 0.32;
+        if (styleUniforms) applyStylizedShading(ch.material, styleUniforms, 0.20, 0.18);
+        ch.material.needsUpdate = true;
+      }
+    });
+  }
+  if (Array.isArray(CAR?.chargerMeshes)) {
+    for (const cm of CAR.chargerMeshes) {
+      if (cm?.material?.color?.getHex?.() === 0xff6a1a) {
+        cm.material.color.setHex(0xc4683e); // muted terracotta-rust instead of neon traffic orange
+        cm.material.roughness = 0.68;
+        if (styleUniforms) applyStylizedShading(cm.material, styleUniforms, 0.14, 0.18);
+        cm.material.needsUpdate = true;
+      }
+    }
+  }
 
   // Crisp glossy twilight-tinted windows letting warm amber interiors shine (Toy Story wood-vs-glass contrast)
   if (MATS.glass) {
@@ -571,9 +620,8 @@ function buildStylizedClouds() {
 
   const cloudMat = new THREE.MeshBasicMaterial({
     color: 0xf7eee3,
-    transparent: true,
-    opacity: 0.72,
-    depthWrite: false,
+    transparent: false,
+    depthWrite: true,
     fog: false,
   });
 
@@ -1580,9 +1628,61 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     LAND.add(bm);
   });
 
+  // Replace hard rectangular stepping stones with organic rounded beveled flagstones at exact original positions
+  if (PLANTS.meshes?.[3] && PLANTS.meshes[3].isInstancedMesh) {
+    const srcStones = PLANTS.meshes[3];
+    srcStones.visible = false;
+    const fShape = new THREE.Shape();
+    const hw = 1.28, hd = 0.68, cr = 0.34;
+    fShape.moveTo(-hw + cr, -hd);
+    fShape.quadraticCurveTo(0, -hd - 0.14, hw - cr, -hd);
+    fShape.quadraticCurveTo(hw + 0.08, -hd, hw + 0.04, 0);
+    fShape.quadraticCurveTo(hw + 0.08, hd, hw - cr, hd);
+    fShape.quadraticCurveTo(0, hd + 0.12, -hw + cr, hd);
+    fShape.quadraticCurveTo(-hw - 0.08, hd, -hw - 0.04, 0);
+    fShape.quadraticCurveTo(-hw - 0.08, -hd, -hw + cr, -hd);
+    const fGeo = new THREE.ExtrudeGeometry(fShape, {
+      depth: 0.12,
+      bevelEnabled: true,
+      bevelThickness: 0.055,
+      bevelSize: 0.075,
+      bevelSegments: 3,
+      curveSegments: 8,
+    });
+    fGeo.rotateX(-Math.PI / 2);
+    fGeo.translate(0, 0.02, 0);
+    fGeo.computeVertexNormals();
+    const flagMat = new THREE.MeshStandardMaterial({
+      color: 0x868a91,
+      roughness: 0.90,
+      flatShading: false,
+      envMapIntensity: 0.24,
+    });
+    exteriorLightsOnly(flagMat);
+    applyStylizedShading(flagMat, styleUniforms, 0.16, 0.22);
+    const flagInst = new THREE.InstancedMesh(fGeo, flagMat, srcStones.count);
+    flagInst.receiveShadow = true;
+    flagInst.castShadow = false;
+    const tmpM = new THREE.Matrix4();
+    for (let i = 0; i < srcStones.count; i++) {
+      srcStones.getMatrixAt(i, tmpM);
+      flagInst.setMatrixAt(i, tmpM);
+    }
+    flagInst.instanceMatrix.needsUpdate = true;
+    LAND.add(flagInst);
+  }
+
   // Stylized Wind-Swaying Grass Tufts in soft organic clusters across meadow & clearing edge
-  const grassTarget = LITE ? 180 : 380;
+  const grassTarget = LITE ? 200 : 420;
   const grassPlaces = [];
+  // Soften the straight house foundation drip-strip edge with low tucked grass tufts
+  for (const [fx, fz] of [
+    [25.6, 20.6], [28.4, 20.8], [33.5, 20.7], [37.8, 20.9], [43.2, 20.7], [47.2, 21.0],
+    [49.4, 17.5], [49.8, 12.2], [49.7, 6.4], [49.5, 1.2],
+    [1.8, 29.8], [6.2, 30.1], [11.8, 30.0], [15.8, 30.1], [-0.9, 25.0], [-0.8, 19.6],
+  ]) {
+    grassPlaces.push([fx + (rng() - 0.5) * 0.8, fz + (rng() - 0.5) * 0.6, 0.48 + rng() * 0.28, rng() * Math.PI * 2]);
+  }
   // Seed a few cozy accent tufts near the entry boulders
   for (const [bx, bz] of [[25.5, 36.2], [17.0, 33.4], [52.5, 37.2], [29.0, 34.8], [41.5, 36.2], [10.0, 30.8]]) {
     for (let k = 0; k < 3; k++) {
@@ -1838,8 +1938,8 @@ export function initFirewatchStyle() {
   // Position cool opposite fill light so the front south-east facade catches luminous blue-slate bounce
   fill.position.set(16, 12, 22);
 
-  // Crisp soft shadows
-  sun.shadow.radius = 2.6;
+  // Soft velvety dappled shadows
+  sun.shadow.radius = 4.4;
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.02;
 
@@ -1890,8 +1990,10 @@ export function initFirewatchStyle() {
       mesh.material.color.setHex(m.ridgeCols[i]);
     });
 
-    clouds.cloudMat.color.copy(m.horizon).lerp(m.sunDisc, RT.nightOn ? 0.08 : 0.48);
-    clouds.cloudMat.opacity = RT.nightOn ? 0.24 : 0.72;
+    clouds.cloudMat.color.copy(m.horizon).lerp(m.sunDisc, RT.nightOn ? 0.08 : 0.52);
+    clouds.cloudMat.transparent = !!RT.nightOn;
+    clouds.cloudMat.opacity = RT.nightOn ? 0.28 : 1.0;
+    clouds.cloudMat.needsUpdate = true;
 
     sun.color.copy(m.sunCol);
     sun.intensity = m.sunI;
