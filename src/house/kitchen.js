@@ -585,9 +585,8 @@ function buildKitchen(g) {
       [kz(a), kz(b2), P + 15 / 12, P + 30 / 12, 'tm', ti ? 'tupper' : 'towels'], [kz(a), kz(b2), P, P + 15 / 12, 'tm', ti ? 'pots' : 'bakeware'],  // drawers W30 H15
     ], 'oak', -1);
   }
-  box(g, [xF, 16.52], [0, H], [kz(103.94), kz(104.75)], 'oak', R);                // side panel 8
-  // flush oak panel over the end of the kitchen|stair wall, tying the oak wall to the stair cladding
-  box(g, [16.515, 17.015], [0, LV.CEIL1], [kz(104.75), 9.32], 'oak', R);
+  // Single flat flush end panel tying the tall kitchen wall directly to the stair cladding (no step/jut)
+  box(g, [xF, 17.015], [0, H], [kz(103.94), 9.32], 'oak', R);
   // fridge bay: 36" French-door fridge (70" tall, front proud); the top cabinet drops to just above it and its
   // doors run to the 8'-0" top like the tall doors either side, so there is no open slot above the fridge
   const fTop = 70 / 12, cB = fTop + 0.5 / 12;
