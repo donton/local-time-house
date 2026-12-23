@@ -517,18 +517,17 @@ function buildCozyInteriors() {
   // Dining table ceramic fruit bowl (cheerful Toy Story color pop against the green dining table)
   const [dtx, dtz] = DINING_CENTER;
   const dty = 2.50;
-  const bowlGeo = new THREE.SphereGeometry(0.55, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.48);
+  const bowlGeo = new THREE.SphereGeometry(0.55, 18, 10, 0, Math.PI * 2, Math.PI * 0.60, Math.PI * 0.40);
   const bowl = new THREE.Mesh(bowlGeo, new THREE.MeshStandardMaterial({ color: 0xf4ecdc, roughness: 0.48, side: THREE.DoubleSide, envMapIntensity: 0.30 }));
-  bowl.scale.set(1.0, 0.52, 1.0);
-  bowl.rotation.x = Math.PI;
-  bowl.position.set(dtx + 0.25, dty + 0.29, dtz + 0.55);
+  bowl.scale.set(1.0, 0.50, 1.0);
+  bowl.position.set(dtx + 0.25, dty + 0.275, dtz + 0.55);
   bowl.castShadow = true;
   bowl.userData = { room: 'dining' };
   G.ground.add(bowl);
   const fruitSpecs = [
-    [-0.18, 0.21, -0.08, 0.17, 0xe07b39], // orange
-    [0.14, 0.20, -0.10, 0.16, 0xc74236],  // red apple
-    [0.02, 0.22, 0.14, 0.16, 0xe5b94c],   // golden pear
+    [-0.18, 0.24, -0.08, 0.17, 0xe07b39], // orange
+    [0.14, 0.23, -0.10, 0.16, 0xc74236],  // red apple
+    [0.02, 0.26, 0.14, 0.16, 0xe5b94c],   // golden pear
   ];
   for (const [fx, fy, fz, fr, col] of fruitSpecs) {
     const f = new THREE.Mesh(
@@ -563,64 +562,75 @@ function buildCozyInteriors() {
 }
 
 function makeBirchPlywoodTex() {
-  return makeTiledCanvasTex(512, 2, 2, (g, s) => {
+  // 1 wide rotary-cut Baltic birch sheet per 4ft worldUV tile (matches warm honey-peach reference photo — NO vertical stripes)
+  return makeTiledCanvasTex(512, 1, 1, (g, s) => {
     const rng = makeRng(8317);
-    // Warm creamy-blonde Baltic birch base
-    const base = g.createLinearGradient(0, 0, s, 0);
-    base.addColorStop(0.0, '#eadbbf');
-    base.addColorStop(0.5, '#f1e4cb');
-    base.addColorStop(1.0, '#e6d5b7');
+    const base = g.createLinearGradient(0, 0, s, s * 0.6);
+    base.addColorStop(0.0, '#e3be96');
+    base.addColorStop(0.5, '#eccba6');
+    base.addColorStop(1.0, '#dfb58b');
     g.fillStyle = base;
     g.fillRect(0, 0, s, s);
 
-    // Subtle vertical sheet-to-sheet tone variation (like real 4' birch ply sheets)
-    const panels = 2;
-    const pw = s / panels;
-    for (let p = 0; p < panels; p++) {
-      g.fillStyle = p % 2 === 0 ? 'rgba(255,248,232,0.16)' : 'rgba(196,166,124,0.12)';
-      g.fillRect(p * pw, 0, pw, s);
-      // Soft sweeping birch grain streaks
-      for (let i = 0; i < 65; i++) {
-        const x0 = p * pw + rng() * pw;
-        const drift = (rng() - 0.5) * 18;
-        const alpha = 0.04 + rng() * 0.07;
-        g.strokeStyle = rng() < 0.72 ? `rgba(176,142,102,${alpha})` : `rgba(255,250,238,${alpha * 1.1})`;
-        g.lineWidth = 1.2 + rng() * 2.8;
-        g.beginPath();
-        g.moveTo(x0, 0);
-        g.bezierCurveTo(x0 + drift, s * 0.33, x0 - drift * 0.7, s * 0.66, x0 + drift * 0.4, s);
-        g.stroke();
+    // Broad, soft rotary-cut birch veneer clouds (characteristic gentle swirling figure, no narrow stripes)
+    for (let i = 0; i < 42; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const rx = 48 + rng() * 110;
+      const ry = 85 + rng() * 180;
+      const rot = (rng() - 0.5) * 0.45;
+      const warm = rng() < 0.52;
+      const gr = g.createRadialGradient(x, y, rx * 0.08, x, y, Math.max(rx, ry));
+      if (warm) {
+        gr.addColorStop(0.0, 'rgba(248, 224, 192, 0.24)');
+        gr.addColorStop(1.0, 'rgba(248, 224, 192, 0.0)');
+      } else {
+        gr.addColorStop(0.0, 'rgba(186, 138, 96, 0.16)');
+        gr.addColorStop(1.0, 'rgba(186, 138, 96, 0.0)');
       }
-      // Faint cathedral veneer swirls
-      for (let k = 0; k < 2; k++) {
-        const cx = p * pw + pw * (0.28 + rng() * 0.44);
-        const cy = s * (0.2 + rng() * 0.6);
-        for (let r = 1; r <= 4; r++) {
-          g.strokeStyle = `rgba(168,132,92,${0.055})`;
-          g.lineWidth = 1.2;
-          g.beginPath();
-          g.ellipse(cx, cy, r * 12, r * 42, 0, 0, Math.PI * 2);
-          g.stroke();
-        }
-      }
-      // Subtle vertical plywood joint seam
-      g.fillStyle = 'rgba(148,116,80,0.30)';
-      g.fillRect(p * pw, 0, 2, s);
+      g.save();
+      g.translate(x, y);
+      g.rotate(rot);
+      g.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry));
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(0, 0, Math.max(rx, ry), 0, Math.PI * 2);
+      g.fill();
+      g.restore();
     }
+
+    // Ultra-delicate wavy rotary-cut grain lines (very low opacity so panels read smooth and calm)
+    for (let i = 0; i < 36; i++) {
+      const x0 = rng() * s;
+      const drift = (rng() - 0.5) * 90;
+      g.strokeStyle = i % 3 === 0 ? 'rgba(176, 128, 86, 0.055)' : 'rgba(255, 238, 214, 0.065)';
+      g.lineWidth = 4 + rng() * 8;
+      g.beginPath();
+      g.moveTo(x0, 0);
+      g.bezierCurveTo(x0 + drift, s * 0.32, x0 - drift * 0.6, s * 0.68, x0 + drift * 0.25, s);
+      g.stroke();
+    }
+
+    // Single crisp hairline shadow-gap joint seam between wide 4ft plywood sheets
+    g.fillStyle = 'rgba(122, 86, 56, 0.42)';
+    g.fillRect(0, 0, 2, s);
+    g.fillStyle = 'rgba(255, 236, 210, 0.22)';
+    g.fillRect(2, 0, 1, s);
   });
 }
 
 function makeFabricWeaveTex() {
+  // High-key neutral weave so it adds tactile depth WITHOUT darkening or shifting the owner's chosen textile colors
   return makeTiledCanvasTex(128, 6, 6, (g, s) => {
-    g.fillStyle = '#e5e3de';
+    g.fillStyle = '#f5f5f5';
     g.fillRect(0, 0, s, s);
     const step = 4;
     for (let y = 0; y < s; y += step) {
-      g.fillStyle = y % (step * 2) === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(60,56,52,0.10)';
+      g.fillStyle = y % (step * 2) === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.06)';
       g.fillRect(0, y, s, 2);
     }
     for (let x = 0; x < s; x += step) {
-      g.fillStyle = x % (step * 2) === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(60,56,52,0.09)';
+      g.fillStyle = x % (step * 2) === 0 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.05)';
       g.fillRect(x, 0, 2, s);
     }
   });
@@ -706,38 +716,38 @@ function styleMaterials(styleUniforms) {
   tintMat('chalk', 0xf4e8d4, 0.94, 0.0, 0.12, 0.0, 0.0);         // Warm matte cream plaster (pure real sunlight & shadows)
   tintMat('gravel', 0x8e836a, 0.96, 0.0, 0.16, 0.0, 0.10);       // Soft earthy mossy drip-strip (less sharp cutout edge)
 
-  // Blonde Baltic birch plywood paneling for living room & stairwell walls
+  // Wide-sheet warm honey-peach Baltic birch plywood paneling (matches owner's reference photo)
   if (MATS.woodPanel) {
     MATS.woodPanel.map = makeBirchPlywoodTex();
     MATS.woodPanel.color.setHex(0xffffff);
-    MATS.woodPanel.roughness = 0.78;
+    MATS.woodPanel.roughness = 0.62;
     MATS.woodPanel.metalness = 0.0;
-    MATS.woodPanel.envMapIntensity = 0.18;
+    MATS.woodPanel.envMapIntensity = 0.22;
     MATS.woodPanel.needsUpdate = true;
   }
 
-  // Tactile woven fabric on sectional sofa & living room rug
+  // Keep owner's exact original textile colors — only add subtle high-key fabric weave texture
   const weaveTex = makeFabricWeaveTex();
   if (MATS.sofa) {
     MATS.sofa.map = weaveTex;
-    MATS.sofa.color.setHex(0x526982); // richer Firewatch slate-denim
-    MATS.sofa.roughness = 0.95;
+    MATS.sofa.color.setHex(0x6E7E98); // exact original blue-gray upholstery
+    MATS.sofa.roughness = 0.96;
     MATS.sofa.metalness = 0.0;
     MATS.sofa.envMapIntensity = 0.10;
-    MATS.sofa.shadowSide = THREE.FrontSide; // eliminate grazing-angle diagonal shadow wedge on cushions
+    MATS.sofa.shadowSide = THREE.FrontSide;
     MATS.sofa.needsUpdate = true;
   }
   if (MATS.sofaBase) {
     MATS.sofaBase.map = weaveTex;
-    MATS.sofaBase.color.setHex(0x41556b);
+    MATS.sofaBase.color.setHex(0x5F6E86); // exact original
     MATS.sofaBase.roughness = 0.96;
     MATS.sofaBase.envMapIntensity = 0.10;
     MATS.sofaBase.needsUpdate = true;
   }
   if (MATS.rug) {
     MATS.rug.map = weaveTex;
-    MATS.rug.color.setHex(0x8e3330); // warm vintage wine-red woven rug
-    MATS.rug.roughness = 0.97;
+    MATS.rug.color.setHex(0x1E2C5C); // exact original navy wool rug
+    MATS.rug.roughness = 0.98;
     MATS.rug.envMapIntensity = 0.08;
     MATS.rug.needsUpdate = true;
   }
