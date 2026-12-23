@@ -347,10 +347,10 @@ const WEST_DECK = (() => {
     cb(2.02, 0.065, 0.065, 0, 1.10, 0.65, pbMetal);
     cb(2.02, 0.065, 0.065, 0, 0.85, -0.55, pbMetal);
 
-    // Contoured slatted steel seat (hinged at y = 0.85, z = -0.55, tilting up toward front)
+    // Contoured slatted steel seat (hinged at y = 0.85, z = -0.55, tilting gently up toward front)
     const seatGrp = new THREE.Group();
     seatGrp.position.set(0, 0.85, -0.55);
-    seatGrp.rotation.x = 0.245; // ~14 deg slope
+    seatGrp.rotation.x = -0.18; // ~10 deg upward slope (negative X rot lifts +Z front edge)
     chair.add(seatGrp);
 
     for (let i = 0; i < 8; i++) {

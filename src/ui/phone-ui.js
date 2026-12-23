@@ -108,28 +108,35 @@ let introT = setTimeout(() => $$('mintro').classList.add('gone'), 7000);
 renderer.domElement.addEventListener('pointerdown', () => { clearTimeout(introT); $$('mintro').classList.add('gone'); }, { once: true });
 // walking stick + Use button
 {
-  const joy = $$('joy'), knob = joy.querySelector('i'); let pid = null;
-  const set = (e) => {
-    const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2 - 8;
-    let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
-    knob.style.transform = `translate(${dx}px,${dy}px)`; WALK.joy.x = dx / R; WALK.joy.y = -dy / R;
-  };
-  const end = () => { pid = null; knob.style.transform = ''; WALK.joy.x = WALK.joy.y = 0; };
-  joy.addEventListener('pointerdown', e => { takeOver(); pid = e.pointerId; try { joy.setPointerCapture(e.pointerId); } catch (_) {} set(e); e.preventDefault(); });
-  joy.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
-  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
-  {                                                                                    // the right-hand stick: look around
-    const lk = $$('look'), kn = lk.querySelector('i'); let lid = null;
-    const setL = e => {
-      const r = lk.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2 - 8;
+  const bindStick = (el, out) => {
+    const knob = el.querySelector('i');
+    let pid = null;
+    const set = e => {
+      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2 - 8;
       let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
-      kn.style.transform = `translate(${dx}px,${dy}px)`; WALK.look.x = dx / R; WALK.look.y = -dy / R;
+      knob.style.transform = `translate(${dx}px,${dy}px)`; out.x = dx / R; out.y = -dy / R;
     };
-    const endL = () => { lid = null; kn.style.transform = ''; WALK.look.x = WALK.look.y = 0; };
-    lk.addEventListener('pointerdown', e => { takeOver(); lid = e.pointerId; try { lk.setPointerCapture(e.pointerId); } catch (_) {} setL(e); e.preventDefault(); });
-    lk.addEventListener('pointermove', e => { if (e.pointerId === lid) setL(e); });
-    lk.addEventListener('pointerup', endL); lk.addEventListener('pointercancel', endL);
-  }
+    const reset = () => { pid = null; knob.style.transform = ''; out.x = out.y = 0; };
+    const end = e => { if (pid !== null && (!e || e.pointerId === undefined || e.pointerId === pid)) reset(); };
+    el.addEventListener('pointerdown', e => {
+      takeOver();
+      pid = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      set(e);
+      e.preventDefault();
+    });
+    el.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+    window.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); }, { passive: true });
+    window.addEventListener('pointerup', end, { passive: true });
+    window.addEventListener('pointercancel', end, { passive: true });
+    window.addEventListener('blur', reset);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+  };
+  bindStick($$('joy'), WALK.joy);    // left-hand stick: move
+  bindStick($$('look'), WALK.look);  // right-hand stick: look around
   $$('usebtn').addEventListener('pointerdown', e => { e.preventDefault(); if (RT.aimAct) { useAct(RT.aimAct); RT.aimTick = 4; } });
 }
 // hotspots: pulsing dots on the nearest things you haven't tried yet
