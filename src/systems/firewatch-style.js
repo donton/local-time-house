@@ -712,14 +712,17 @@ function styleMaterials(styleUniforms) {
   tintMat('chalk', 0xf4e8d4, 0.94, 0.0, 0.12, 0.0, 0.0);         // Warm matte cream plaster (pure real sunlight & shadows)
   tintMat('gravel', 0x8e836a, 0.96, 0.0, 0.16, 0.0, 0.10);       // Soft earthy mossy drip-strip (less sharp cutout edge)
 
-  // Wide-sheet warm honey-peach Baltic birch plywood paneling (matches owner's reference photo)
-  if (MATS.woodPanel) {
-    MATS.woodPanel.map = makeBirchPlywoodTex();
-    MATS.woodPanel.color.setHex(0xffffff);
-    MATS.woodPanel.roughness = 0.62;
-    MATS.woodPanel.metalness = 0.0;
-    MATS.woodPanel.envMapIntensity = 0.22;
-    MATS.woodPanel.needsUpdate = true;
+  // Wide-sheet warm honey-peach Baltic birch plywood paneling (shared by living/stair walls & stairs)
+  const birchPlyTex = makeBirchPlywoodTex();
+  for (const name of ['woodPanel', 'woodStair']) {
+    const m = MATS[name];
+    if (!m) continue;
+    m.map = birchPlyTex;
+    m.color.setHex(0xffffff);
+    m.roughness = 0.62;
+    m.metalness = 0.0;
+    m.envMapIntensity = 0.22;
+    m.needsUpdate = true;
   }
 
   // Keep owner's exact original textile colors — only add subtle high-key fabric weave texture
