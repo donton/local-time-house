@@ -1145,18 +1145,24 @@ function buildArchedCard(w, h, bend, pos, rotY, pitch, roll, crownCenter, cBot, 
   const span = Math.max(1e-4, yMax - yMin);
 
   for (let i = 0; i < np.count; i++) {
-    dir.set(np.getX(i) - crownCenter.x, np.getY(i) - crownCenter.y, np.getZ(i) - crownCenter.z);
-    if (dir.lengthSq() > 1e-6) dir.normalize();
+    const dx = np.getX(i) - crownCenter.x;
+    const dy = np.getY(i) - crownCenter.y;
+    const dz = np.getZ(i) - crownCenter.z;
+    const rad = Math.hypot(dx, dy, dz);
+    if (rad > 1e-6) dir.set(dx / rad, dy / rad, dz / rad);
     else dir.set(0, 1, 0);
-    // Smooth outward spherical normal + skyward lift for soft Firewatch / Toy Story wrapping light
-    dir.y = dir.y * 0.65 + 0.55;
+    // Keep true outward 3D orientation so sun side and shadow side separate cleanly
+    dir.y = dir.y * 0.85 + 0.18;
     dir.normalize();
     norms[i * 3 + 0] = dir.x;
     norms[i * 3 + 1] = dir.y;
     norms[i * 3 + 2] = dir.z;
 
-    const t = Math.max(0, Math.min(1, (np.getY(i) - yMin) / span));
-    tmp.copy(cBot).lerp(cTop, t);
+    const hT = Math.max(0, Math.min(1, (np.getY(i) - yMin) / span));
+    // Strong radial ambient occlusion: deep dark core inside the tree, sunlit outer tips
+    const rT = Math.max(0, Math.min(1, rad / Math.max(0.18, span * 0.62)));
+    const ao = Math.max(0, Math.min(1, hT * 0.42 + rT * 0.58));
+    tmp.copy(cBot).lerp(cTop, Math.pow(ao, 0.85));
     cols[i * 3 + 0] = tmp.r;
     cols[i * 3 + 1] = tmp.g;
     cols[i * 3 + 2] = tmp.b;
@@ -1180,22 +1186,22 @@ function buildPinePrototype(seed) {
   trunkParts.push(buildFlatTaperSegment(mid, top, 0.020, 0.006, 5));
 
   const crownCenter = new THREE.Vector3(leanX * 0.5, 0.58, leanZ * 0.5);
-  const cBot = new THREE.Color(0x637568);
+  const cBot = new THREE.Color(0x2a3832);
   const cTop = new THREE.Color(0xffffff);
 
   // Natural asymmetric whorls of gently drooping white-pine needle sprig fans
-  const whorls = 11;
+  const whorls = 12;
   for (let w = 0; w < whorls; w++) {
     const f = w / (whorls - 1);
     const y = 0.22 + f * 0.70;
     const xBase = leanX * f;
     const zBase = leanZ * f;
-    const nBoughs = w < 5 ? 5 : 4;
-    const bLen = (0.39 * (1 - f * 0.62) + 0.09) * (0.86 + rng() * 0.28);
-    const bWid = bLen * (0.96 + rng() * 0.22);
+    const nBoughs = w < 6 ? 6 : 5;
+    const bLen = (0.34 * (1 - f * 0.62) + 0.08) * (0.86 + rng() * 0.26);
+    const bWid = bLen * (0.94 + rng() * 0.20);
     const baseAng = rng() * Math.PI * 2;
     for (let b = 0; b < nBoughs; b++) {
-      const ang = baseAng + (b / nBoughs) * Math.PI * 2 + (rng() - 0.5) * 0.48;
+      const ang = baseAng + (b / nBoughs) * Math.PI * 2 + (rng() - 0.5) * 0.45;
       const pitch = -Math.PI * 0.5 + 0.58 - f * 0.22 + (rng() - 0.5) * 0.20;
       const roll = (rng() - 0.5) * 0.34;
       const g = new THREE.PlaneGeometry(bWid, bLen, 2, 2);
@@ -1204,7 +1210,7 @@ function buildPinePrototype(seed) {
       for (let i = 0; i < p.count; i++) {
         const ux = p.getX(i) / (bWid * 0.5);
         const uy = p.getY(i) / bLen;
-        p.setZ(i, p.getZ(i) - uy * uy * bLen * 0.22 - ux * ux * bWid * 0.09);
+        p.setZ(i, p.getZ(i) - uy * uy * bLen * 0.24 - ux * ux * bWid * 0.10);
       }
       g.applyMatrix4(new THREE.Matrix4().compose(
         new THREE.Vector3(xBase, y + (rng() - 0.5) * 0.03, zBase),
@@ -1219,13 +1225,18 @@ function buildPinePrototype(seed) {
       const tmp = new THREE.Color();
       const dir = new THREE.Vector3();
       for (let i = 0; i < np.count; i++) {
-        dir.set(np.getX(i) - crownCenter.x, np.getY(i) - crownCenter.y, np.getZ(i) - crownCenter.z);
-        if (dir.lengthSq() > 1e-6) dir.normalize(); else dir.set(0, 1, 0);
-        dir.y = dir.y * 0.6 + 0.55;
+        const dx = np.getX(i) - crownCenter.x;
+        const dy = np.getY(i) - crownCenter.y;
+        const dz = np.getZ(i) - crownCenter.z;
+        const rad = Math.hypot(dx, dy, dz);
+        if (rad > 1e-6) dir.set(dx / rad, dy / rad, dz / rad); else dir.set(0, 1, 0);
+        dir.y = dir.y * 0.85 + 0.18;
         dir.normalize();
         norms[i * 3 + 0] = dir.x; norms[i * 3 + 1] = dir.y; norms[i * 3 + 2] = dir.z;
-        const t = Math.max(0, Math.min(1, (np.getY(i) - 0.18) / 0.80));
-        tmp.copy(cBot).lerp(cTop, Math.pow(t, 0.8));
+        const hT = Math.max(0, Math.min(1, (np.getY(i) - 0.18) / 0.80));
+        const rT = Math.max(0, Math.min(1, rad / Math.max(0.14, 0.34 * (1 - f * 0.45))));
+        const ao = Math.max(0, Math.min(1, hT * 0.40 + rT * 0.60));
+        tmp.copy(cBot).lerp(cTop, Math.pow(ao, 0.85));
         cols[i * 3 + 0] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b;
       }
       ng.setAttribute('normal', new THREE.BufferAttribute(norms, 3));
@@ -1234,9 +1245,9 @@ function buildPinePrototype(seed) {
     }
   }
   // Delicate crown leader sprigs
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 4; k++) {
     crownParts.push(
-      buildArchedCard(0.18, 0.22, 0.03, new THREE.Vector3(leanX, 0.87, leanZ), (k / 3) * Math.PI + rng() * 0.3, (rng() - 0.5) * 0.22, 0, crownCenter, cBot, cTop, 0.18, 1.05)
+      buildArchedCard(0.13, 0.16, 0.03, new THREE.Vector3(leanX, 0.88, leanZ), (k / 4) * Math.PI + rng() * 0.3, (rng() - 0.5) * 0.25, 0, crownCenter, cBot, cTop, 0.18, 1.05)
     );
   }
 
@@ -1290,19 +1301,19 @@ function buildDecidPrototype(seed) {
   tips.push({ pos: topTip, ang: rng() * Math.PI * 2 });
 
   const crownCenter = new THREE.Vector3(bendX * 0.5, 0.72, bendZ * 0.5);
-  const cBot = new THREE.Color(0x6e6058);
+  const cBot = new THREE.Color(0x2e2724);
   const cTop = new THREE.Color(0xffffff);
 
-  // Small, natural botanical leaf sprigs radiating outward from each fine twig tip
+  // Smaller, denser overlapping leaf sprigs (2x count, ~half size) with deep inner-crown AO
   for (const t of tips) {
-    const sprigs = 4;
+    const sprigs = 8;
     for (let k = 0; k < sprigs; k++) {
-      const sz = 0.21 + rng() * 0.09;
+      const sz = 0.11 + rng() * 0.055;
       const rotY = t.ang + (k / sprigs) * Math.PI * 2 + (rng() - 0.5) * 0.55;
-      const pitch = 0.35 + rng() * 0.78; // radiating gently outward & slightly drooping
-      const roll = (rng() - 0.5) * 0.45;
-      const pos = t.pos.clone().add(new THREE.Vector3((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.02, (rng() - 0.5) * 0.03));
-      leafParts.push(buildArchedCard(sz, sz, 0.045, pos, rotY, pitch, roll, crownCenter, cBot, cTop, 0.50, 1.02));
+      const pitch = 0.25 + rng() * 0.95;
+      const roll = (rng() - 0.5) * 0.55;
+      const pos = t.pos.clone().add(new THREE.Vector3((rng() - 0.5) * 0.065, (rng() - 0.5) * 0.045, (rng() - 0.5) * 0.065));
+      leafParts.push(buildArchedCard(sz, sz, 0.032, pos, rotY, pitch, roll, crownCenter, cBot, cTop, 0.50, 1.02));
     }
   }
 
@@ -1317,15 +1328,15 @@ function buildDecidPrototype(seed) {
 function buildShrubPrototype(seed) {
   const rng = makeRng(seed);
   const parts = [];
-  const center = new THREE.Vector3(0, 0.32, 0);
-  const cBot = new THREE.Color(0x52645a);
+  const center = new THREE.Vector3(0, 0.28, 0);
+  const cBot = new THREE.Color(0x27352e);
   const cTop = new THREE.Color(0xeef4ec);
-  for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * Math.PI * 2 + (rng() - 0.5) * 0.4;
-    const rad = i < 3 ? 0.06 : 0.24 + rng() * 0.24;
-    const sz = 0.82 + rng() * 0.36;
-    const pos = new THREE.Vector3(Math.cos(ang) * rad, -0.02 + rng() * 0.14, Math.sin(ang) * rad);
-    parts.push(buildArchedCard(sz, sz, 0.16, pos, ang + rng() * 0.6, 0.25 + rng() * 0.55, (rng() - 0.5) * 0.4, center, cBot, cTop, 0.0, 0.95));
+  for (let i = 0; i < 20; i++) {
+    const ang = (i / 20) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+    const rad = i < 4 ? 0.05 : 0.20 + rng() * 0.28;
+    const sz = 0.46 + rng() * 0.22;
+    const pos = new THREE.Vector3(Math.cos(ang) * rad, -0.02 + rng() * 0.20, Math.sin(ang) * rad);
+    parts.push(buildArchedCard(sz, sz, 0.11, pos, ang + rng() * 0.8, 0.22 + rng() * 0.72, (rng() - 0.5) * 0.45, center, cBot, cTop, 0.0, 0.90));
   }
   const merged = mergeGeometries(parts, false);
   parts.forEach(p => p.dispose());
@@ -2049,15 +2060,15 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
       const brng = makeRng(seed);
       const parts = [];
       const center = new THREE.Vector3(0, 0.18, 0);
-      const cBot = new THREE.Color(0x826d48);
+      const cBot = new THREE.Color(0x3b3120);
       const cTop = new THREE.Color(0xffffff);
-      for (let i = 0; i < 22; i++) {
-        const a = (i / 22) * Math.PI * 2 + (brng() - 0.5) * 0.45;
-        const rr = i < 4 ? brng() * 0.18 : 0.24 + brng() * 0.44;
+      for (let i = 0; i < 42; i++) {
+        const a = (i / 42) * Math.PI * 2 + (brng() - 0.5) * 0.45;
+        const rr = i < 8 ? brng() * 0.20 : 0.22 + brng() * 0.48;
         const py = (brng() - 0.45) * 0.72;
-        const sz = 0.78 + brng() * 0.42;
+        const sz = 0.42 + brng() * 0.22;
         const pos = new THREE.Vector3(Math.cos(a) * rr, py - sz * 0.28, Math.sin(a) * rr);
-        parts.push(buildArchedCard(sz, sz, 0.12, pos, a + brng() * 0.9, 0.25 + brng() * 0.75, (brng() - 0.5) * 0.45, center, cBot, cTop, -0.78, 1.02));
+        parts.push(buildArchedCard(sz, sz, 0.08, pos, a + brng() * 1.1, 0.20 + brng() * 0.85, (brng() - 0.5) * 0.55, center, cBot, cTop, -0.78, 1.02));
       }
       const bGeo = mergeGeometries(parts, false);
       parts.forEach(p => p.dispose());
