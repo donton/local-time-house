@@ -1776,17 +1776,33 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
 
   const dummy = new THREE.Object3D();
 
+  // Extra denser, slender young trees for Firewatch (matches IMG_1914.jpg woods, zero extra draw calls)
+  const fRng = makeRng(4242);
+  const allPines = pines.map(t => ({ x: t.x, y: t.y, z: t.z, h: t.h, k: t.k, extra: false }));
+  const allDecid = decid.map(t => ({ x: t.x, y: t.y, z: t.z, h: t.h, k: t.k, extra: false }));
+  for (let i = 0; i < 620 && allDecid.length < decid.length + 340; i++) {
+    const a = fRng() * Math.PI * 2;
+    const r = 56 + Math.pow(fRng(), 0.72) * 234;
+    const x = CX + Math.cos(a) * r;
+    const z = CZ + Math.sin(a) * r;
+    const southView = Math.sin(a) > 0.55 && r < 240;
+    if ((southView && fRng() < 0.85) || nearDrive(x, z, 15)) continue;
+    const t = { x, z, y: terrainY(x, z), h: 32 + fRng() * 28, k: fRng(), extra: true };
+    if (fRng() < 0.12 && allPines.length < pines.length + 45) allPines.push(t);
+    else allDecid.push(t);
+  }
+
   // Tiered Firewatch Pines
   const pineProto = buildPinePrototype(303);
-  const pineBarkInst = new THREE.InstancedMesh(pineProto.barkGeo, barkMat, pines.length);
-  const pineCrownInst = new THREE.InstancedMesh(pineProto.crownGeo, pineMat, pines.length);
+  const pineBarkInst = new THREE.InstancedMesh(pineProto.barkGeo, barkMat, allPines.length);
+  const pineCrownInst = new THREE.InstancedMesh(pineProto.crownGeo, pineMat, allPines.length);
   pineCrownInst.customDepthMaterial = pineDepthMat;
   pineBarkInst.castShadow = true;
   pineCrownInst.castShadow = true;
   pineCrownInst.receiveShadow = true;
-  pines.forEach((t, i) => {
-    const sy = t.h * 0.72;
-    const sx = (22 + t.k * 10) * 0.85;
+  allPines.forEach((t, i) => {
+    const sy = t.h * (t.extra ? 0.64 : 0.72);
+    const sx = (22 + t.k * 10) * (t.extra ? 0.72 : 0.85);
     dummy.position.set(t.x, t.y - 0.5, t.z);
     dummy.rotation.set(0, t.k * 6.28, 0);
     dummy.scale.set(sx, sy, sx);
@@ -1800,15 +1816,15 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
 
   // Layered Branched Deciduous Trees
   const decidProto = buildDecidPrototype(505);
-  const decidBarkInst = new THREE.InstancedMesh(decidProto.barkGeo, barkMat, decid.length);
-  const decidLeafInst = new THREE.InstancedMesh(decidProto.leafGeo, leafMat, decid.length);
+  const decidBarkInst = new THREE.InstancedMesh(decidProto.barkGeo, barkMat, allDecid.length);
+  const decidLeafInst = new THREE.InstancedMesh(decidProto.leafGeo, leafMat, allDecid.length);
   decidLeafInst.customDepthMaterial = leafDepthMat;
   decidBarkInst.castShadow = true;
   decidLeafInst.castShadow = true;
   decidLeafInst.receiveShadow = true;
-  decid.forEach((t, i) => {
-    const sy = t.h * 0.70;
-    const sx = (24 + t.k * 12) * 0.82;
+  allDecid.forEach((t, i) => {
+    const sy = t.h * (t.extra ? 0.62 : 0.70);
+    const sx = (24 + t.k * 12) * (t.extra ? 0.68 : 0.82);
     dummy.position.set(t.x, t.y - 0.5, t.z);
     dummy.rotation.set(0, t.k * 6.28, 0);
     dummy.scale.set(sx, sy, sx);
@@ -2124,7 +2140,7 @@ function applyFirewatchSeason(name, forest) {
     }
     if (p.showLeaves) {
       const col = new THREE.Color();
-      for (let i = 0; i < decid.length; i++) {
+      for (let i = 0; i < forest.decidLeafInst.count; i++) {
         col.setHex(p.leaves[i % p.leaves.length]);
         forest.decidLeafInst.setColorAt(i, col);
       }
