@@ -114,23 +114,50 @@ function buildLiving(g) {
   box(g, [nx0, wx1], [s + 0.05, y0], [nz1, wz1], 'sofaBase', R);
   box(g, [nx0 + 0.04, nx1 - 0.04], [s, s + 0.05], [wz0 + 0.04, nz1 - 0.04], 'frame', R);
   box(g, [nx0 + 0.04, wx1 - 0.04], [s, s + 0.05], [nz1, wz1 - 0.04], 'frame', R);
+  const rbox = ([x0, x1], [y0b, y1b], [z0, z1], mat, rad = 0.09) => {
+    const w = x1 - x0, h = y1b - y0b, d = z1 - z0;
+    const r = Math.min(rad, w * 0.35, h * 0.35, d * 0.35);
+    const iw = w - 2 * r, id = d - 2 * r, ih = h - 2 * r;
+    const sh = new THREE.Shape();
+    sh.moveTo(-iw / 2, -id / 2 - r);
+    sh.lineTo(iw / 2, -id / 2 - r);
+    sh.quadraticCurveTo(iw / 2 + r, -id / 2 - r, iw / 2 + r, -id / 2);
+    sh.lineTo(iw / 2 + r, id / 2);
+    sh.quadraticCurveTo(iw / 2 + r, id / 2 + r, iw / 2, id / 2 + r);
+    sh.lineTo(-iw / 2, id / 2 + r);
+    sh.quadraticCurveTo(-iw / 2 - r, id / 2 + r, -iw / 2 - r, id / 2);
+    sh.lineTo(-iw / 2 - r, -id / 2);
+    sh.quadraticCurveTo(-iw / 2 - r, -id / 2 - r, -iw / 2, -id / 2 - r);
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: ih,
+      bevelEnabled: true,
+      bevelThickness: r,
+      bevelSize: r,
+      bevelSegments: 3,
+      curveSegments: 4,
+    });
+    geo.rotateX(-Math.PI / 2);
+    geo.translate((x0 + x1) / 2, y0b + r, (z0 + z1) / 2);
+    geo.computeVertexNormals();
+    return addGeo(g, geo, mat, R);
+  };
   // back frames, tight to the pit edge and the west wall, just under the back cushion tops
   const bf = 0.45, bt = s + SOFA.back - 0.12;
-  box(g, [nx0, armN], [y0, bt], [wz0, wz0 + bf], F, R);
-  box(g, [nx0, nx0 + bf], [y0, bt], [wz0 + bf, armW], F, R);
-  box(g, [armN, nx1], [y0, s + SOFA.arm], [wz0, nz1], F, R);                                  // track arms
-  box(g, [nx0, wx1], [y0, s + SOFA.arm], [armW, wz1], F, R);
+  rbox([nx0, armN], [y0, bt], [wz0, wz0 + bf], F, 0.08);
+  rbox([nx0, nx0 + bf], [y0, bt], [wz0 + bf, armW], F, 0.08);
+  rbox([armN, nx1], [y0, s + SOFA.arm], [wz0, nz1], F, 0.08);                                  // track arms
+  rbox([nx0, wx1], [y0, s + SOFA.arm], [armW, wz1], F, 0.08);
   // seats: corner + two along each run, butted with hairline gaps
   const nMid = (wx1 + armN) / 2, wMid = (nz1 + armW) / 2;
   const nRun = [[wx1, nMid], [nMid, armN]], wRun = [[nz1, wMid], [wMid, armW]];
-  box(g, [nx0 + bk + q, wx1 - q], [y0, ys], [wz0 + bk + q, nz1 - q], F, R);                  // corner seat
-  for (const [a0, a1] of nRun) box(g, [a0 + q, a1 - q], [y0, ys], [wz0 + bk + q, nz1 - q], F, R);
-  for (const [a0, a1] of wRun) box(g, [nx0 + bk + q, wx1 - q], [y0, ys], [a0 + q, a1 - q], F, R);
+  rbox([nx0 + bk + q, wx1 - q], [y0, ys], [wz0 + bk + q, nz1 - q], F, 0.10);                  // corner seat
+  for (const [a0, a1] of nRun) rbox([a0 + q, a1 - q], [y0, ys], [wz0 + bk + q, nz1 - q], F, 0.10);
+  for (const [a0, a1] of wRun) rbox([nx0 + bk + q, wx1 - q], [y0, ys], [a0 + q, a1 - q], F, 0.10);
   // back cushions in front of the frames, one behind each seat plus the corner block
   const by = [ys - 0.05, s + SOFA.back];
-  box(g, [nx0 + bf, nx0 + bk], by, [wz0 + bf, wz0 + bk], F, R);                              // corner
-  for (const [a0, a1] of [[nx0 + bk, wx1], ...nRun]) box(g, [a0 + q, a1 - q], by, [wz0 + bf, wz0 + bk], F, R);
-  for (const [a0, a1] of [[wz0 + bk, nz1], ...wRun]) box(g, [nx0 + bf, nx0 + bk], by, [a0 + q, a1 - q], F, R);
+  rbox([nx0 + bf, nx0 + bk], by, [wz0 + bf, wz0 + bk], F, 0.12);                              // corner
+  for (const [a0, a1] of [[nx0 + bk, wx1], ...nRun]) rbox([a0 + q, a1 - q], by, [wz0 + bf, wz0 + bk], F, 0.12);
+  for (const [a0, a1] of [[wz0 + bk, nz1], ...wRun]) rbox([nx0 + bf, nx0 + bk], by, [a0 + q, a1 - q], F, 0.12);
   // navy rug in the pit, under the front of the sofa and the coffee table
   box(g, [4.4, 14.6], [s, s + 0.03], [18.6, 24.3], 'rug', { ...R, cast: false });
   // round coffee table, 2'-9" Ø × 1'-3": raised-rim top on four chunky round legs (owner's selection, sized to the pit)

@@ -793,23 +793,6 @@ function buildKitchen(g) {
     const frt = addGeo(g, new THREE.SphereGeometry(fr, 10, 8), fm, RF);
     frt.position.set(tx(fx), ty + fy, tz(fz));
   }
-  // Ribbed glass vase + tall gladiolus stems (red-orange, gold, white)
-  const vx = tx(-0.32), vz = tz(-0.35);
-  const vase = addGeo(g, new THREE.CylinderGeometry(0.18, 0.15, 0.68, 16), 'glass', RF);
-  vase.position.set(vx, ty + 0.34, vz);
-  const gladStems = [
-    [-0.38, 1.35, -0.22, 'bloomRed'], [-0.15, 1.52, 0.18, 'bloomGold'],
-    [0.18, 1.48, -0.15, 'bloomWhite'], [0.35, 1.28, 0.20, 'bloomRed'],
-    [-0.05, 1.58, -0.05, 'bloomGold'], [0.22, 1.38, 0.02, 'leafGreen'],
-  ];
-  for (const [dx, top, dz, mat] of gladStems) {
-    rod(g, [vx, ty + 0.08, vz], [vx + dx, ty + top, vz + dz], 0.012, 'leafGreen', RF);
-    for (let k = 0; k < 3; k++) {
-      const f = 0.68 + k * 0.15;
-      const fl = addGeo(g, new THREE.SphereGeometry(0.075, 8, 6), mat, RF);
-      fl.position.set(vx + dx * f, ty + 0.08 + (top - 0.08) * f, vz + dz * f);
-    }
-  }
   // Ceramic pitcher + white holder with blue taper candle
   const pitcher = addGeo(g, new THREE.CylinderGeometry(0.11, 0.13, 0.42, 14), 'biscuit', RF);
   pitcher.position.set(tx(-0.48), ty + 0.21, tz(0.05));

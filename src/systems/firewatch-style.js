@@ -388,20 +388,6 @@ function buildCozyInteriors() {
 
   // Living room L-sectional sofa (matches stair-and-living.js SOFA coordinates)
   const ys = LV.SUNKEN + 1.5; // seat top
-  const p1 = buildSoftPillow(1.52, 1.06, 0.48, rustMat, 'living');
-  p1.position.set(4.55, ys + 0.44, 17.78);
-  p1.rotation.set(-0.32, 0.24, 0.04);
-  G.ground.add(p1);
-
-  const p2 = buildSoftPillow(1.36, 0.96, 0.44, creamMat, 'living');
-  p2.position.set(5.95, ys + 0.40, 17.68);
-  p2.rotation.set(-0.28, -0.16, -0.04);
-  G.ground.add(p2);
-
-  const p3 = buildSoftPillow(1.42, 0.98, 0.46, ochreMat, 'living');
-  p3.position.set(3.86, ys + 0.40, 21.85);
-  p3.rotation.set(0.04, Math.PI * 0.5 - 0.14, -0.34);
-  G.ground.add(p3);
 
   // Soft folded cream wool throw draped over the visible north sofa seat edge
   const sofaThrowGeo = (() => {
@@ -491,8 +477,6 @@ function buildCozyInteriors() {
     grp.add(backing, art);
     parent.add(grp);
   };
-  // Living room west birch plywood wall, centered above the sofa
-  makeFramedPrint(3.2, 4.0, G.ground, [2.61, 4.55, 21.8], Math.PI / 2, 'living', 0);
   // Primary bedroom north wall, centered above the king bed headboard
   makeFramedPrint(4.2, 2.8, G.loft, [32.9, LV.LOFT + 5.15, 6.02], 0, 'bedroom', 1);
 
@@ -540,26 +524,6 @@ function buildCozyInteriors() {
     f.castShadow = true;
     f.userData = { room: 'dining' };
     G.ground.add(f);
-  }
-
-  // Cozy terracotta potted plant near the sunny living-room south window
-  const potMat = new THREE.MeshStandardMaterial({ color: 0xc26c48, roughness: 0.88, envMapIntensity: 0.20 });
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.40, 0.95, 14), potMat);
-  pot.position.set(14.9, LV.SUNKEN + 0.475, 22.8);
-  pot.castShadow = true;
-  pot.receiveShadow = true;
-  pot.userData = { room: 'living' };
-  G.ground.add(pot);
-  const plantLeafMat = new THREE.MeshStandardMaterial({ color: 0x528061, roughness: 0.86, flatShading: false, envMapIntensity: 0.24 });
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), plantLeafMat);
-    leaf.scale.set(1.25, 0.42, 0.72);
-    leaf.position.set(14.9 + Math.cos(a) * 0.34, LV.SUNKEN + 1.15 + (i % 2) * 0.22, 22.8 + Math.sin(a) * 0.34);
-    leaf.rotation.set(0.28, -a, -0.35);
-    leaf.castShadow = true;
-    leaf.userData = { room: 'living' };
-    G.ground.add(leaf);
   }
 }
 
