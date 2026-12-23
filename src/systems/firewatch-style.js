@@ -1018,23 +1018,29 @@ float fwNoise(vec2 p) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-// Quiet Firewatch-style procedural splat blending (zero tiling, zero pasted images)
+// Rich Firewatch-style procedural splat blending (zero tiling, zero pasted images)
 vec2 fwXz = vFwWorldPos.xz;
-float fwBroad = fwNoise(fwXz * 0.085);
-float fwMed   = fwNoise(fwXz * 0.34 + 17.3);
-float fwFine  = fwNoise(fwXz * 1.90 + 41.7);
-float fwSplat = fwBroad * 0.62 + fwMed * 0.28 + fwFine * 0.10;
-// Calm matte warm-dry-grass vs. cooler mossy-duff shifts around the seasonal base color
-vec3 fwWarmTint = vec3(1.10, 1.04, 0.90);
-vec3 fwCoolTint = vec3(0.84, 0.90, 0.87);
-diffuseColor.rgb *= mix(fwCoolTint, fwWarmTint, smoothstep(0.24, 0.78, fwSplat));
-// Subtle slope blend toward warm dusty earth/scree on steeper hillsides
+float fwN1 = fwNoise(fwXz * 0.065);
+float fwN2 = fwNoise(fwXz * 0.21 + 13.7);
+float fwN3 = fwNoise(fwXz * 0.68 + 31.4);
+float fwN4 = fwNoise(fwXz * 2.20 + 57.9);
+float fwSplat = fwN1 * 0.44 + fwN2 * 0.28 + fwN3 * 0.18 + fwN4 * 0.10;
+// Clear painterly meadow shifts: sunlit dry gold, muted sage-olive moss, and earthy warm shadow pockets
+vec3 fwGold = vec3(1.18, 1.07, 0.80);
+vec3 fwMoss = vec3(0.72, 0.82, 0.66);
+vec3 fwDuff = vec3(0.68, 0.56, 0.44);
+vec3 fwTint = mix(fwMoss, fwGold, smoothstep(0.26, 0.74, fwSplat));
+// Organic woodland earth/duff patches blended in from the outer treeline inward
+float fwPatch = smoothstep(0.45, 0.78, fwN2 * 0.65 + fwN1 * 0.35);
+float fwWoods = smoothstep(10.0, 26.0, length(fwXz) + (fwN1 - 0.5) * 10.0);
+fwTint = mix(fwTint, fwDuff, clamp(fwWoods * 0.78 + fwPatch * 0.22, 0.0, 0.90));
+// Subtle slope blend toward dusty warm rock/earth on steeper hillsides
 float fwSlope = clamp(1.0 - max(0.0, vFwWorldNrm.y), 0.0, 1.0);
-float fwRockT = smoothstep(0.04, 0.22, fwSlope) * 0.42;
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.94, 0.88), fwRockT);
-// Gentle darkening farther out into the woods (soft framing around the sunlit clearing)
-float fwRing = smoothstep(14.0, 42.0, length(fwXz));
-diffuseColor.rgb *= mix(1.04, 0.86, fwRing);`
+float fwRockT = smoothstep(0.03, 0.18, fwSlope) * 0.48;
+fwTint = mix(fwTint, vec3(0.76, 0.70, 0.64), fwRockT);
+// Whisper-quiet fine soil/blade micro-variation so up-close ground never feels plastic
+fwTint *= (0.93 + fwN4 * 0.14);
+diffuseColor.rgb *= fwTint;`
       );
   };
   mat.customProgramCacheKey = () =>
@@ -1687,6 +1693,10 @@ function buildGrassClumpPrototype() {
   }
   const merged = mergeGeometries(parts, false);
   parts.forEach(p => p.dispose());
+  // Point normals softly upward so grass roots match the terrain light with zero black bottoms
+  const nAttr = merged.attributes.normal;
+  for (let i = 0; i < nAttr.count; i++) nAttr.setXYZ(i, 0, 1, 0);
+  nAttr.needsUpdate = true;
   return merged;
 }
 
@@ -1846,12 +1856,12 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   applyWindSway(pineMat, windUniform, 0.018, 1.0);
   applyWindSway(leafMat, windUniform, 0.024, 1.0);
   applyWindSway(grassMat, windUniform, 0.16, 0.7);
-  applyStylizedShading(barkMat, styleUniforms, 0.16, 0.28);
-  applyStylizedShading(pineMat, styleUniforms, 0.26, 0.42);
-  applyStylizedShading(leafMat, styleUniforms, 0.24, 0.32);
-  applyStylizedShading(shrubMat, styleUniforms, 0.24, 0.38);
-  applyStylizedShading(grassMat, styleUniforms, 0.20, 0.22);
-  applyStylizedShading(boulderMat, styleUniforms, 0.22, 0.26);
+  applyStylizedShading(barkMat, styleUniforms, 0.14, 0.14);
+  applyStylizedShading(pineMat, styleUniforms, 0.14, 0.12);
+  applyStylizedShading(leafMat, styleUniforms, 0.14, 0.14);
+  applyStylizedShading(shrubMat, styleUniforms, 0.16, 0.14);
+  applyStylizedShading(grassMat, styleUniforms, 0.12, 0.08);
+  applyStylizedShading(boulderMat, styleUniforms, 0.18, 0.18);
 
   const dummy = new THREE.Object3D();
 
@@ -1993,7 +2003,7 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   }
 
   // Stylized Wind-Swaying Grass Tufts in soft organic clusters across meadow & clearing edge
-  const grassTarget = LITE ? 200 : 420;
+  const grassTarget = LITE ? 280 : 620;
   const grassPlaces = [];
   // Soften the straight house foundation drip-strip edge with low tucked grass tufts
   for (const [fx, fz] of [
@@ -2001,30 +2011,30 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     [49.4, 17.5], [49.8, 12.2], [49.7, 6.4], [49.5, 1.2],
     [1.8, 29.8], [6.2, 30.1], [11.8, 30.0], [15.8, 30.1], [-0.9, 25.0], [-0.8, 19.6],
   ]) {
-    grassPlaces.push([fx + (rng() - 0.5) * 0.8, fz + (rng() - 0.5) * 0.6, 0.48 + rng() * 0.28, rng() * Math.PI * 2]);
+    grassPlaces.push([fx + (rng() - 0.5) * 0.8, fz + (rng() - 0.5) * 0.6, 0.45 + rng() * 0.24, rng() * Math.PI * 2]);
   }
   // Seed a few cozy accent tufts near the entry boulders
   for (const [bx, bz] of [[25.5, 36.2], [17.0, 33.4], [52.5, 37.2], [29.0, 34.8], [41.5, 36.2], [10.0, 30.8]]) {
     for (let k = 0; k < 3; k++) {
       const a = rng() * Math.PI * 2;
       const rr = 1.6 + rng() * 2.4;
-      grassPlaces.push([bx + Math.cos(a) * rr, bz + Math.sin(a) * rr, 0.72 + rng() * 0.45, rng() * Math.PI * 2]);
+      grassPlaces.push([bx + Math.cos(a) * rr, bz + Math.sin(a) * rr, 0.65 + rng() * 0.36, rng() * Math.PI * 2]);
     }
   }
-  // Organic clusters across the meadow & wooded perimeter
-  for (let i = 0; i < 650 && grassPlaces.length < grassTarget; i++) {
+  // Organic drifts across the south lawn, meadow & wooded perimeter
+  for (let i = 0; i < 950 && grassPlaces.length < grassTarget; i++) {
     const a = rng() * Math.PI * 2;
-    const r = 32 + rng() * 44;
+    const r = 18 + rng() * 60;
     const cx = CX + Math.cos(a) * r;
     const cz = CZ + Math.sin(a) * r;
-    if (nearDrive(cx, cz, 11) || Math.hypot(cx - PATIO_AT[0], cz - PATIO_AT[1]) < 12.5) continue;
+    if (nearDrive(cx, cz, 10.5) || Math.hypot(cx - PATIO_AT[0], cz - PATIO_AT[1]) < 11.5) continue;
     if (cx > -5 && cx < 53 && cz > -5 && cz < 24) continue;
-    const clusterN = 2 + Math.floor(rng() * 3);
+    const clusterN = 3 + Math.floor(rng() * 4);
     for (let k = 0; k < clusterN && grassPlaces.length < grassTarget; k++) {
-      const gx = cx + (rng() - 0.5) * 4.5;
-      const gz = cz + (rng() - 0.5) * 4.5;
+      const gx = cx + (rng() - 0.5) * 5.2;
+      const gz = cz + (rng() - 0.5) * 5.2;
       if (nearDrive(gx, gz, 9.5)) continue;
-      grassPlaces.push([gx, gz, 0.75 + rng() * 0.68, rng() * Math.PI * 2]);
+      grassPlaces.push([gx, gz, 0.68 + rng() * 0.56, rng() * Math.PI * 2]);
     }
   }
   const grassGeo = buildGrassClumpPrototype();
@@ -2032,9 +2042,9 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   grassInst.castShadow = false;
   grassInst.receiveShadow = true;
   grassPlaces.forEach(([gx, gz, sc, rot], i) => {
-    dummy.position.set(gx, terrainY(gx, gz) - 0.04, gz);
+    dummy.position.set(gx, terrainY(gx, gz) - 0.05, gz);
     dummy.rotation.set(0, rot, 0);
-    dummy.scale.set(sc, sc * (0.78 + rng() * 0.42), sc);
+    dummy.scale.set(sc * 1.15, sc * (0.56 + rng() * 0.28), sc * 1.15);
     dummy.updateMatrix();
     grassInst.setMatrixAt(i, dummy.matrix);
   });
