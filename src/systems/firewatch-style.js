@@ -562,10 +562,10 @@ function buildCozyInteriors() {
 }
 
 function makeBirchPlywoodTex() {
-  // 1 wide rotary-cut Baltic birch sheet per 4ft worldUV tile — warm saturated honey-peach, whisper-subtle grain, zero horizontal seam
+  // 1 wide rotary-cut Baltic birch sheet per 4ft worldUV tile — balanced warm honey-peach, whisper-subtle grain, zero horizontal seam
   return makeTiledCanvasTex(512, 1, 1, (g, s) => {
     const rng = makeRng(8317);
-    g.fillStyle = '#d4a16f';
+    g.fillStyle = '#e0b68a';
     g.fillRect(0, 0, s, s);
 
     // Very soft, wide rotary-cut birch veneer clouds (barely-there warmth variation)
@@ -578,11 +578,11 @@ function makeBirchPlywoodTex() {
       const warm = rng() < 0.52;
       const gr = g.createRadialGradient(x, y, rx * 0.1, x, y, Math.max(rx, ry));
       if (warm) {
-        gr.addColorStop(0.0, 'rgba(228, 178, 128, 0.11)');
-        gr.addColorStop(1.0, 'rgba(228, 178, 128, 0.0)');
+        gr.addColorStop(0.0, 'rgba(238, 203, 164, 0.10)');
+        gr.addColorStop(1.0, 'rgba(238, 203, 164, 0.0)');
       } else {
-        gr.addColorStop(0.0, 'rgba(176, 120, 74, 0.075)');
-        gr.addColorStop(1.0, 'rgba(176, 120, 74, 0.0)');
+        gr.addColorStop(0.0, 'rgba(183, 132, 88, 0.07)');
+        gr.addColorStop(1.0, 'rgba(183, 132, 88, 0.0)');
       }
       g.save();
       g.translate(x, y);
@@ -599,7 +599,7 @@ function makeBirchPlywoodTex() {
     for (let i = 0; i < 18; i++) {
       const x0 = rng() * s;
       const drift = (rng() - 0.5) * 70;
-      g.strokeStyle = i % 3 === 0 ? 'rgba(154, 102, 60, 0.030)' : 'rgba(238, 194, 146, 0.034)';
+      g.strokeStyle = i % 3 === 0 ? 'rgba(165, 116, 74, 0.027)' : 'rgba(246, 217, 182, 0.032)';
       g.lineWidth = 5 + rng() * 9;
       g.beginPath();
       g.moveTo(x0, 0);
@@ -608,9 +608,9 @@ function makeBirchPlywoodTex() {
     }
 
     // Clean, quiet hairline joint seam between wide 4ft plywood sheets
-    g.fillStyle = 'rgba(124, 78, 44, 0.26)';
+    g.fillStyle = 'rgba(127, 86, 53, 0.25)';
     g.fillRect(0, 0, 1.5, s);
-    g.fillStyle = 'rgba(240, 198, 152, 0.14)';
+    g.fillStyle = 'rgba(248, 218, 183, 0.13)';
     g.fillRect(1.5, 0, 1, s);
   });
 }
