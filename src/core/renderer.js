@@ -129,7 +129,7 @@ async function takeSnapshot() {
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const blob = new Blob([bytes], { type: 'image/png' });
-    const modeSlug = WALK.on ? walkRoomAt() : TOUR.on ? 'tour' : (typeof TL !== 'undefined' && TL.on) ? 'year' : (typeof BD !== 'undefined' && BD.on) ? 'build' : 'explore';
+    const modeSlug = WALK.on ? walkRoomAt() : TOUR.on ? 'tour' : 'explore';
     const slug = modeSlug.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const filename = `local-time-house-${slug || 'view'}.png`;
     const file = new File([blob], filename, { type: 'image/png' });

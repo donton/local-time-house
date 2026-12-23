@@ -281,7 +281,7 @@ for (const id of ['live-pill', 'mlive-pill']) {
   });
 }
 setInterval(() => {
-  if (!RT.liveTime || RT.liveSync || document.body.classList.contains('timeline') || document.body.classList.contains('build') || document.body.classList.contains('touring')) return;
+  if (!RT.liveTime || RT.liveSync || document.body.classList.contains('touring')) return;
   const now = localTimeAndes();
   state.sun = now.sun; state.night = now.night; state.season = now.season;
   applyState();
@@ -312,6 +312,4 @@ stMaquette?.addEventListener('click', () => setRenderStyle('maquette'));
 stFirewatch?.addEventListener('click', () => setRenderStyle('firewatch'));
 
 // Wire Timeline & Build mode buttons through MODES (supporting dynamic import() lazy loading)
-document.getElementById('btn-timeline').addEventListener('click', () => MODES.enterTimeline());
-document.getElementById('btn-build').addEventListener('click', () => MODES.enterBuild());
 

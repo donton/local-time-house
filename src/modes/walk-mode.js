@@ -233,8 +233,6 @@ function walkTeleport(spot) {
 }
 function enterWalk() {
   if (TOUR.on) MODES.exitTour();
-  if (TL.on) MODES.exitTimeline();
-  if (BD.on) MODES.exitBuild();
   WALK.saved = { state: { ...state }, pos: camera.position.clone(), target: controls.target.clone() };
   Object.assign(state, { floors: 'both', walls: 'up', roof: true, explode: 0, labels: false }); MODES.applyState(); MODES.select(null);
   buildColliders();
@@ -254,7 +252,7 @@ function exitWalk() {
   camera.position.copy(WALK.saved.pos); controls.target.copy(WALK.saved.target); controls.enabled = true; controls.update();
 }
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { exitWalk(); MODES.exitTour(); if (TL.on) MODES.exitTimeline(); if (BD.on) MODES.exitBuild(); return; }
+  if (e.key === 'Escape') { exitWalk(); MODES.exitTour(); return; }
   if (!WALK.on) return;
   WALK.keys[e.code] = true;
   if (/^(Key[WASDQE]|Arrow)/.test(e.code)) MODES.takeOver();
@@ -309,8 +307,6 @@ document.getElementById('mode-exit').addEventListener('click', () => {
   MODES.closeSheet();
   if (TOUR.on) MODES.exitTour();
   if (WALK.on) exitWalk();
-  if (TL.on) MODES.exitTimeline();
-  if (BD.on) MODES.exitBuild();
 });
 
 

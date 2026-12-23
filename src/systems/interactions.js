@@ -200,7 +200,7 @@ const actHintEl = document.getElementById('act-hint');
 const IS_COARSE = matchMedia('(pointer: coarse)').matches;
 let hoverQ = null, lastHoverT = 0;
 renderer.domElement.addEventListener('pointermove', e => {
-  if (WALK.on || TOUR.on || TL.on || BD.on || e.buttons) {
+  if (WALK.on || TOUR.on || e.buttons) {
     if (actTipEl && !actTipEl.hidden) actTipEl.hidden = true;
     return;
   }
@@ -357,12 +357,10 @@ export function interactStep(dt) {
     f.pts.geometry.attributes.position.needsUpdate = true;
   }
   if (WALK.on) walkAim();
-  else if (!TL.on && !BD.on) {
+  else {
     if (!actHintEl.hidden) actHintEl.hidden = true;
     hoverCheck();
   }
-  if (TL.on) MODES.tlTick(dt);
-  if (BD.on) MODES.bdTick(dt);
 }
 
 bindRoomClickSelection(pickAct, useAct);

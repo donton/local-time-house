@@ -61,14 +61,12 @@ if (scrim) scrim.addEventListener('click', closeSheet);
 $$('msheet-close').addEventListener('click', closeSheet);
 $$('mb-more').addEventListener('click', () => sheetPane === 'more' ? closeSheet() : openSheet('more'));
 $$('mb-explore').addEventListener('click', () => {
-  closeSheet(); const wasExploring = !WALK.on && !TOUR.on && !TL.on && !(typeof BD !== 'undefined' && BD.on);
-  if (WALK.on) exitWalk(); if (TOUR.on) exitTour(); if (TL.on) MODES.exitTimeline(); if (BD.on) MODES.exitBuild();
+  closeSheet(); const wasExploring = !WALK.on && !TOUR.on;
+  if (WALK.on) exitWalk(); if (TOUR.on) exitTour();
   if (wasExploring) { Object.assign(state, { floors: 'both', walls: 'cutaway', roof: false }); applyState(); flyTo(homePos(), HOME.target.clone()); }
 });
 $$('mb-walk').addEventListener('click', () => { closeSheet(); if (WALK.on) exitWalk(); else { FLY.cur = null; enterWalk(); toast('Left stick moves · right stick looks · tap Use'); } });
 $$('mb-tour').addEventListener('click', () => { closeSheet(); FLY.cur = null; if (TOUR.on) exitTour(); else enterTour(); });
-$$('mb-year').addEventListener('click', () => { closeSheet(); FLY.cur = null; MODES.enterTimeline(); });
-$$('mb-build').addEventListener('click', () => { closeSheet(); FLY.cur = null; MODES.enterBuild(); });
 $$('chip-floors').addEventListener('click', () => { state.floors = state.floors === 'ground' ? 'both' : 'ground'; applyState(); });
 $$('chip-shell').addEventListener('click', () => {
   if (state.roof) { state.roof = false; state.walls = 'cutaway'; }
@@ -146,8 +144,7 @@ const VO = { cur: 0, on: false };
 const _v = new THREE.Vector3();
 function phoneStep(dt) {
   if (FLY.cur && !WALK.on && !TOUR.on) flyStep(dt);
-  const tlOn = typeof TL !== 'undefined' && TL.on, bdOn = typeof BD !== 'undefined' && BD.on;
-  const far = !WALK.on && (tlOn || bdOn || camera.position.distanceTo(controls.target) > 22);
+  const far = !WALK.on && camera.position.distanceTo(controls.target) > 22;
   if (far !== TINY.far) { TINY.far = far; if (far) camera.layers.disable(1); else camera.layers.enable(1); }
   if (WALK.on && (document.body.classList.contains('m') || document.body.classList.contains('touch-walk'))) {
     const ub = $$('usebtn');
@@ -157,8 +154,8 @@ function phoneStep(dt) {
   if (FOUND.size !== RT.lastFound) {
     RT.lastFound = FOUND.size; const mf = $$('m-found'); if (mf) mf.textContent = `${FOUND.size} / ${KINDS()}`;
   }
-  $$('mb-explore').setAttribute('aria-pressed', String(!WALK.on && !TOUR.on && !tlOn && !bdOn)); $$('mb-walk').setAttribute('aria-pressed', String(WALK.on)); $$('mb-tour').setAttribute('aria-pressed', String(TOUR.on)); $$('mb-year').setAttribute('aria-pressed', String(tlOn)); $$('mb-build').setAttribute('aria-pressed', String(bdOn));
-  const show = !tlOn && !bdOn && !(TOUR.on && !WALK.on) && !FLY.cur && state.explode < 0.05;
+  $$('mb-explore').setAttribute('aria-pressed', String(!WALK.on && !TOUR.on)); $$('mb-walk').setAttribute('aria-pressed', String(WALK.on)); $$('mb-tour').setAttribute('aria-pressed', String(TOUR.on));
+  const show = !(TOUR.on && !WALK.on) && !FLY.cur && state.explode < 0.05;
   if (!show) { SC.list = []; SC.dots = []; for (const sp of SPOTS) sp.style.display = 'none'; return; }
   // 1) the visibility scan: nearest few unfound things, ONE ray-test per frame, so there is never a hitch
   if (!SC.list.length) {

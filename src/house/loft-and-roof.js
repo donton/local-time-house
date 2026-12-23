@@ -407,7 +407,7 @@ function setupLaundryToggle(stackedOpt, horizOpt, stackedAnchor, horizAnchor, st
   const hide = () => { if (!lastHidden) { btn.hidden = true; lastHidden = true; } };
   const isInside = (obj, grp) => { for (let p = obj; p; p = p.parent) if (p === grp) return true; return false; };
   updateLaundryToggle = camera => {
-    if (!G.loft.visible || BD.on || TL.on || TOUR.on || (!WALK.on && G.mainRoof.visible && state.explode === 0)) {
+    if (!G.loft.visible || TOUR.on || (!WALK.on && G.mainRoof.visible && state.explode === 0)) {
       hide();
       return;
     }

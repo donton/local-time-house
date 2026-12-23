@@ -116,8 +116,6 @@ function tourGo(i) {
 }
 function enterTour() {
   if (WALK.on) exitWalk();
-  if (TL.on) MODES.exitTimeline();
-  if (BD.on) MODES.exitBuild();
   TOUR.saved = { state: { ...state }, liveTime: RT.liveTime, pos: camera.position.clone(), target: controls.target.clone() };
   RT.liveTime = false; RT.liveSync = null;
   TOUR.on = true; TOUR.play = true; TOUR.speed = 1;

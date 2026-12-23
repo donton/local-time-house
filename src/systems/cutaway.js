@@ -104,7 +104,7 @@ function updateWalls(syncMaterials = true) {
   }
   if (anyChanged) {
     markShadows();
-    if (downChanged && (RT.nightOn || (TL.on && TL.duskCur > 0.02) || (BD.on && BD.duskCur > 0.02))) {
+    if (downChanged && RT.nightOn) {
       for (const { L } of nightRig) if (L.castShadow) L.shadow.needsUpdate = true;
     }
   }

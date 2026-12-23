@@ -22,32 +22,7 @@ import { applyState, liveSyncStep } from './ui/controls-ui.js';
 import { phoneStep } from './ui/phone-ui.js';
 import { batchSceneGeometries } from './core/batching.js';
 
-// 3. Lazy-loading wrappers for optional heavy modes ("A Year Here" & "Build the House")
-let _tlModPromise = null;
-let _bdModPromise = null;
-const loadTimelineModule = () => _tlModPromise || (_tlModPromise = import('./modes/timeline-mode.js'));
-const loadBuildModule = () => _bdModPromise || (_bdModPromise = import('./modes/build-mode.js'));
-
-MODES.enterTimeline = async () => {
-  const m = await loadTimelineModule();
-  return m.enterTimeline();
-};
-MODES.exitTimeline = async () => {
-  if (!TL.on) return;
-  const m = await loadTimelineModule();
-  return m.exitTimeline();
-};
-MODES.enterBuild = async () => {
-  const m = await loadBuildModule();
-  return m.enterBuild();
-};
-MODES.exitBuild = async () => {
-  if (!BD.on) return;
-  const m = await loadBuildModule();
-  return m.exitBuild();
-};
-
-// 4. Resize & main frame loop (Section 11)
+// 3. Resize & main frame loop (Section 11)
 addEventListener('resize', () => {
   wake();
   if (!window.innerWidth || !window.innerHeight) return;
@@ -80,7 +55,7 @@ export function frame(dt) {
 
 // P1: Distance-culled smoke check so outdoor smoke only wakes the loop when lit AND within 85 ft
 function animating() {
-  if ((FAN.speed && FAN.spin) || (fireLight.visible && fireLight.intensity > 0) || (RT.tvScreen && RT.tvScreen.visible) || skyFx.some(f => f.on) || LIGHTS_OUT.busy || TL.on || BD.on) return true;
+  if ((FAN.speed && FAN.spin) || (fireLight.visible && fireLight.intensity > 0) || (RT.tvScreen && RT.tvScreen.visible) || skyFx.some(f => f.on) || LIGHTS_OUT.busy) return true;
   if (FX_SHOWERS.some(S => S.mesh && (S.mesh.visible || S.fog > 0.01))) return true;
   for (let i = 0; i < smoke.length; i++) {
     const sp = smoke[i];
@@ -141,11 +116,6 @@ window.__house = {
   CUT, updateWalls, root, G, ACTS, useAct, pickAct, ROOMS, select,
   WALK, TOUR, enterWalk, exitWalk, enterTour, exitTour, tourGo,
   frame, TOUR_STOPS, floorAt, toW, GOV, TINY, wake,
-  TL, BD,
-  enterTimeline: () => MODES.enterTimeline(),
-  exitTimeline: () => MODES.exitTimeline(),
-  enterBuild: () => MODES.enterBuild(),
-  exitBuild: () => MODES.exitBuild(),
   MATS, TWEENS, LAND, PATIO, WEST_DECK, GRILL, SKYLIGHTS, KIT, DR,
   FAN, FX_FIRE: RT.FX_FIRE, FX_TV: RT.FX_TV, FX_SHOWERS, FX_MIRRORS,
   maquetteReady: () => RT.maquetteReady,
