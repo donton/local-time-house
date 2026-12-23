@@ -1661,31 +1661,18 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     for (const c of PATIO.crowns) if (c) c.visible = false;
   }
 
-  const groundLoader = new THREE.TextureLoader();
-  // Realistic seamless photographic forest floor & meadow clearing (zero extra bump downloads — reuses albedo as bumpMap)
+  // Painterly forest floor, sunlit meadow clearing, and speckled gravel drive (zero external assets)
   if (groundMat) {
-    const ffTex = groundLoader.load('./assets/firewatch/forest_floor.jpg', () => wake(10));
-    ffTex.colorSpace = THREE.SRGBColorSpace;
-    ffTex.wrapS = ffTex.wrapT = THREE.RepeatWrapping;
-    ffTex.repeat.set(48, 48);
-    ffTex.anisotropy = 4;
-    groundMat.map = ffTex;
-    groundMat.bumpMap = ffTex;
-    groundMat.bumpScale = 0.08;
+    groundMat.map = makeForestFloorTex();
+    groundMat.bumpMap = makeGroundBumpTex();
+    groundMat.bumpScale = 0.045;
     groundMat.roughness = 0.96;
     applyGroundDistanceFog(groundMat, styleUniforms);
     groundMat.needsUpdate = true;
   }
   if (clearMat) {
-    const mgTex = groundLoader.load('./assets/firewatch/meadow_grass.jpg', () => wake(10));
-    mgTex.colorSpace = THREE.SRGBColorSpace;
-    mgTex.wrapS = mgTex.wrapT = THREE.RepeatWrapping;
-    mgTex.repeat.set(14, 14);
-    mgTex.anisotropy = 4;
-    clearMat.map = mgTex;
-    clearMat.bumpMap = mgTex;
-    clearMat.bumpScale = 0.04;
-    clearMat.roughness = 0.95;
+    clearMat.map = makeMeadowGroundTex();
+    clearMat.roughness = 0.94;
     clearMat.polygonOffset = true;
     clearMat.polygonOffsetFactor = -1;
     clearMat.polygonOffsetUnits = -2;
@@ -2103,8 +2090,8 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
 function applyFirewatchSeason(name, forest) {
   const palettes = {
     fall:   {
-      ground: 0xe6ddd2,
-      clearing: 0xeee8d2,
+      ground: 0x76745b,
+      clearing: 0xa8a268,
       leaves: [0xd96136, 0xe88b3a, 0xe8b54c, 0xb84838, 0xc97b38],
       birch: 0xe6b448,
       pine: 0x488278,
@@ -2115,8 +2102,8 @@ function applyFirewatchSeason(name, forest) {
       showFallenLeaves: true,
     },
     spring: {
-      ground: 0xc6d4bc,
-      clearing: 0xd4e8c0,
+      ground: 0x667f64,
+      clearing: 0x99bc72,
       leaves: [0x6ea34e, 0x87b85e, 0x558a48, 0x9ec46a],
       birch: 0x9cc464,
       pine: 0x2e5e57,
@@ -2127,8 +2114,8 @@ function applyFirewatchSeason(name, forest) {
       showFallenLeaves: false,
     },
     summer: {
-      ground: 0xb6c8ad,
-      clearing: 0xc2dba8,
+      ground: 0x556f5a,
+      clearing: 0x82ab5e,
       leaves: [0x3d7244, 0x4f8a48, 0x2e5e3c, 0x63994d],
       birch: 0x79a84c,
       pine: 0x28524e,
@@ -2139,8 +2126,8 @@ function applyFirewatchSeason(name, forest) {
       showFallenLeaves: false,
     },
     winter: {
-      ground: 0xeef3fa,
-      clearing: 0xf4f7fc,
+      ground: 0xdce2ec,
+      clearing: 0xeef2f7,
       leaves: [0x8b7268],
       birch: 0x8b7268,
       pine: 0x355863,
