@@ -386,30 +386,6 @@ function buildCozyInteriors() {
   const ochreMat = new THREE.MeshStandardMaterial({ color: 0xd9a14a, roughness: 0.92, envMapIntensity: 0.22 });
   const sageMat = new THREE.MeshStandardMaterial({ color: 0x628070, roughness: 0.93, envMapIntensity: 0.22 });
 
-  // Living room L-sectional sofa (matches stair-and-living.js SOFA coordinates)
-  const ys = LV.SUNKEN + 1.5; // seat top
-
-  // Soft folded cream wool throw draped over the visible north sofa seat edge
-  const sofaThrowGeo = (() => {
-    const s = new THREE.Shape();
-    const w = 1.95, d = 1.55, r = 0.28;
-    s.moveTo(-w/2 + r, -d/2); s.lineTo(w/2 - r, -d/2); s.quadraticCurveTo(w/2, -d/2, w/2, -d/2 + r);
-    s.lineTo(w/2, d/2 - r); s.quadraticCurveTo(w/2, d/2, w/2 - r, d/2);
-    s.lineTo(-w/2 + r, d/2); s.quadraticCurveTo(-w/2, d/2, -w/2, d/2 - r);
-    s.lineTo(-w/2, -d/2 + r); s.quadraticCurveTo(-w/2, -d/2, -w/2 + r, -d/2);
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.10, bevelSize: 0.12, bevelSegments: 4 });
-    g.rotateX(-Math.PI / 2);
-    g.computeVertexNormals();
-    return g;
-  })();
-  const sofaThrow = new THREE.Mesh(sofaThrowGeo, creamMat);
-  sofaThrow.position.set(7.55, ys + 0.02, 18.88);
-  sofaThrow.rotation.y = -0.14;
-  sofaThrow.castShadow = true;
-  sofaThrow.receiveShadow = true;
-  sofaThrow.userData = { room: 'living' };
-  G.ground.add(sofaThrow);
-
   // Primary bedroom king bed (matches loft-and-roof.js bedSized(g, 32.9, 5.97, [76/12, 80/12], LV.LOFT, 'bedroom'))
   const by = LV.LOFT + 1.85; // mattress top
   const bzHead = 5.97 + 0.25;
