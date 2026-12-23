@@ -977,10 +977,64 @@ function applyGroundDistanceFog(mat, uniforms) {
     if (prevOBC) prevOBC(shader, r);
     shader.uniforms.uFwFogNearCol = uniforms.fogNearCol;
     shader.uniforms.uFwFogFarCol = uniforms.fogFarCol;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vFwWorldPos;\nvarying vec3 vFwWorldNrm;'
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+vec4 fwWp = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  fwWp = instanceMatrix * fwWp;
+#endif
+fwWp = modelMatrix * fwWp;
+vFwWorldPos = fwWp.xyz;
+vFwWorldNrm = normalize(mat3(modelMatrix) * objectNormal);`
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 uFwFogNearCol;\nuniform vec3 uFwFogFarCol;'
+        `#include <common>
+uniform vec3 uFwFogNearCol;
+uniform vec3 uFwFogFarCol;
+varying vec3 vFwWorldPos;
+varying vec3 vFwWorldNrm;
+float fwHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+float fwNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(fwHash(i + vec2(0.0, 0.0)), fwHash(i + vec2(1.0, 0.0)), u.x),
+    mix(fwHash(i + vec2(0.0, 1.0)), fwHash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+// Quiet Firewatch-style procedural splat blending (zero tiling, zero pasted images)
+vec2 fwXz = vFwWorldPos.xz;
+float fwBroad = fwNoise(fwXz * 0.085);
+float fwMed   = fwNoise(fwXz * 0.34 + 17.3);
+float fwFine  = fwNoise(fwXz * 1.90 + 41.7);
+float fwSplat = fwBroad * 0.62 + fwMed * 0.28 + fwFine * 0.10;
+// Calm matte warm-dry-grass vs. cooler mossy-duff shifts around the seasonal base color
+vec3 fwWarmTint = vec3(1.10, 1.04, 0.90);
+vec3 fwCoolTint = vec3(0.84, 0.90, 0.87);
+diffuseColor.rgb *= mix(fwCoolTint, fwWarmTint, smoothstep(0.24, 0.78, fwSplat));
+// Subtle slope blend toward warm dusty earth/scree on steeper hillsides
+float fwSlope = clamp(1.0 - max(0.0, vFwWorldNrm.y), 0.0, 1.0);
+float fwRockT = smoothstep(0.04, 0.22, fwSlope) * 0.42;
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.94, 0.88), fwRockT);
+// Gentle darkening farther out into the woods (soft framing around the sunlit clearing)
+float fwRing = smoothstep(14.0, 42.0, length(fwXz));
+diffuseColor.rgb *= mix(1.04, 0.86, fwRing);`
       )
       .replace(
         '#include <opaque_fragment>',
@@ -994,7 +1048,7 @@ outgoingLight = mix(outgoingLight, uFwFogFarCol, fwFarT);
       );
   };
   mat.customProgramCacheKey = () =>
-    `${prevKey ? prevKey.call(mat) + '_' : ''}fwGroundFog${mat.userData?.extLights ? '_ext' : ''}`;
+    `${prevKey ? prevKey.call(mat) + '_' : ''}fwGroundSplatFog${mat.userData?.extLights ? '_ext' : ''}`;
   mat.needsUpdate = true;
 }
 
@@ -1661,18 +1715,18 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     for (const c of PATIO.crowns) if (c) c.visible = false;
   }
 
-  // Painterly forest floor, sunlit meadow clearing, and speckled gravel drive (zero external assets)
+  // Quiet Firewatch-style procedural splat ground (zero repeating canvas textures, zero pasted images)
   if (groundMat) {
-    groundMat.map = makeForestFloorTex();
-    groundMat.bumpMap = makeGroundBumpTex();
-    groundMat.bumpScale = 0.045;
+    groundMat.map = null;
+    groundMat.bumpMap = null;
     groundMat.roughness = 0.96;
     applyGroundDistanceFog(groundMat, styleUniforms);
     groundMat.needsUpdate = true;
   }
   if (clearMat) {
-    clearMat.map = makeMeadowGroundTex();
-    clearMat.roughness = 0.94;
+    clearMat.map = null;
+    clearMat.bumpMap = null;
+    clearMat.roughness = 0.95;
     clearMat.polygonOffset = true;
     clearMat.polygonOffsetFactor = -1;
     clearMat.polygonOffsetUnits = -2;
