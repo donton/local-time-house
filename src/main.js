@@ -11,7 +11,7 @@ import { KIT, DR } from './house/kitchen.js';
 import { SKYLIGHTS, updateLaundryToggle } from './house/loft-and-roof.js';
 import { renderer, labelRenderer, scene, camera, controls, phoneFov, homePos, clock, GOV, FRAME_MS, governor } from './core/renderer.js';
 import { lightsOutStep } from './house/lighting.js';
-import { LAND } from './landscape/terrain-and-trees.js';
+import { LAND, terrainY } from './landscape/terrain-and-trees.js';
 import { PATIO, WEST_DECK, GRILL } from './landscape/outdoor-living.js';
 import { _cv, updateWalls } from './systems/cutaway.js';
 import { select } from './systems/labels-selection.js';
@@ -65,7 +65,11 @@ export function frame(dt) {
   if (LIGHTS_OUT.busy) lightsOutStep(dt);
   if (WALK.on) walkStep(dt);
   if (TOUR.on) tourStep(dt);
-  if (!WALK.on && !FLY.cur && controls.enabled) controls.update();
+  if (!WALK.on && !FLY.cur && controls.enabled) {
+    controls.update();
+    const minCamY = (terrainY(camera.position.x / FT + 24, camera.position.z / FT + 13.5) + 1.2) * FT;
+    if (camera.position.y < minCamY) camera.position.y = minCamY;
+  }
   interactStep(dt);
   phoneStep(dt);
   if (RT.shadowFrames > 0) {

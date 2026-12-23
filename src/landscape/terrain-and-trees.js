@@ -55,10 +55,10 @@ function makeMeadowAlphaMap() {
 }
 const groundMat = new THREE.MeshStandardMaterial({ color: SEASONS.fall.ground, roughness: 1 });
 const clearMat = new THREE.MeshStandardMaterial({ color: SEASONS.fall.clearing, roughness: 1, alphaMap: makeMeadowAlphaMap(), transparent: true, depthWrite: false });
-const driveMat = new THREE.MeshStandardMaterial({ color: 0x8f8270, roughness: 0.96, side: THREE.DoubleSide });
+const driveMat = new THREE.MeshStandardMaterial({ color: 0x8f8270, roughness: 0.96, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 exteriorLightsOnly(groundMat); exteriorLightsOnly(clearMat); exteriorLightsOnly(driveMat);
 {
-  const g = new THREE.PlaneGeometry(1400, 1400, 64, 64); g.rotateX(-Math.PI / 2); g.translate(CX, 0, CZ);
+  const g = new THREE.PlaneGeometry(1400, 1400, 140, 140); g.rotateX(-Math.PI / 2); g.translate(CX, 0, CZ);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)) - 0.14);
   g.computeVertexNormals();
@@ -78,7 +78,7 @@ exteriorLightsOnly(groundMat); exteriorLightsOnly(clearMat); exteriorLightsOnly(
   dpts.forEach(([x, z], i) => {
     const [px, pz] = dpts[Math.max(0, i - 1)], [nx, nz] = dpts[Math.min(dpts.length - 1, i + 1)];
     let dx = nx - px, dz = nz - pz; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-    for (const sgn of [-1, 1]) { const vx = x - dz * 6 * sgn, vz = z + dx * 6 * sgn; rpos.push(vx, Math.max(LV.GRADE - 0.01, terrainY(vx, vz) + 0.04), vz); }
+    for (const sgn of [-1, 1]) { const vx = x - dz * 6 * sgn, vz = z + dx * 6 * sgn; rpos.push(vx, terrainY(vx, vz) + 0.06, vz); }
     if (i) { const a = 2 * (i - 1); idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   });
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rpos, 3)); rg.setIndex(idx); rg.computeVertexNormals();
