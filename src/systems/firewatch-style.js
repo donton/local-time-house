@@ -562,10 +562,10 @@ function buildCozyInteriors() {
 }
 
 function makeBirchPlywoodTex() {
-  // 1 wide rotary-cut Baltic birch sheet per 4ft worldUV tile — quiet, warm honey-peach, whisper-subtle grain, zero horizontal seam
+  // 1 wide rotary-cut Baltic birch sheet per 4ft worldUV tile — warm saturated honey-peach, whisper-subtle grain, zero horizontal seam
   return makeTiledCanvasTex(512, 1, 1, (g, s) => {
     const rng = makeRng(8317);
-    g.fillStyle = '#e8c59e';
+    g.fillStyle = '#d4a16f';
     g.fillRect(0, 0, s, s);
 
     // Very soft, wide rotary-cut birch veneer clouds (barely-there warmth variation)
@@ -578,11 +578,11 @@ function makeBirchPlywoodTex() {
       const warm = rng() < 0.52;
       const gr = g.createRadialGradient(x, y, rx * 0.1, x, y, Math.max(rx, ry));
       if (warm) {
-        gr.addColorStop(0.0, 'rgba(248, 228, 200, 0.09)');
-        gr.addColorStop(1.0, 'rgba(248, 228, 200, 0.0)');
+        gr.addColorStop(0.0, 'rgba(228, 178, 128, 0.11)');
+        gr.addColorStop(1.0, 'rgba(228, 178, 128, 0.0)');
       } else {
-        gr.addColorStop(0.0, 'rgba(190, 144, 102, 0.065)');
-        gr.addColorStop(1.0, 'rgba(190, 144, 102, 0.0)');
+        gr.addColorStop(0.0, 'rgba(176, 120, 74, 0.075)');
+        gr.addColorStop(1.0, 'rgba(176, 120, 74, 0.0)');
       }
       g.save();
       g.translate(x, y);
@@ -599,7 +599,7 @@ function makeBirchPlywoodTex() {
     for (let i = 0; i < 18; i++) {
       const x0 = rng() * s;
       const drift = (rng() - 0.5) * 70;
-      g.strokeStyle = i % 3 === 0 ? 'rgba(176, 130, 88, 0.025)' : 'rgba(255, 240, 218, 0.030)';
+      g.strokeStyle = i % 3 === 0 ? 'rgba(154, 102, 60, 0.030)' : 'rgba(238, 194, 146, 0.034)';
       g.lineWidth = 5 + rng() * 9;
       g.beginPath();
       g.moveTo(x0, 0);
@@ -608,9 +608,9 @@ function makeBirchPlywoodTex() {
     }
 
     // Clean, quiet hairline joint seam between wide 4ft plywood sheets
-    g.fillStyle = 'rgba(130, 94, 62, 0.24)';
+    g.fillStyle = 'rgba(124, 78, 44, 0.26)';
     g.fillRect(0, 0, 1.5, s);
-    g.fillStyle = 'rgba(255, 238, 214, 0.12)';
+    g.fillStyle = 'rgba(240, 198, 152, 0.14)';
     g.fillRect(1.5, 0, 1, s);
   });
 }
@@ -1707,6 +1707,9 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   if (clearMat) {
     clearMat.map = makeMeadowGroundTex();
     clearMat.roughness = 0.94;
+    clearMat.polygonOffset = true;
+    clearMat.polygonOffsetFactor = -1;
+    clearMat.polygonOffsetUnits = -2;
     applyGroundDistanceFog(clearMat, styleUniforms);
     clearMat.needsUpdate = true;
   }
@@ -1802,8 +1805,8 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     roughness: 0.95,
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
     envMapIntensity: 0.16,
   });
   const boulderMat = new THREE.MeshStandardMaterial({
@@ -2030,7 +2033,7 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   fallenLeavesInst.castShadow = false;
   fallenLeavesInst.receiveShadow = true;
   leafPatchPlaces.forEach(([lx, lz, sc, rot], i) => {
-    const ly = terrainY(lx, lz) + 0.035;
+    const ly = terrainY(lx, lz) + 0.06;
     dummy.position.set(lx, ly, lz);
     dummy.rotation.set(0, rot, 0);
     dummy.scale.set(sc, 1, sc);
@@ -2204,9 +2207,10 @@ export function initFirewatchStyle() {
   state.night = false;
   state.sun = 15.6;
 
-  // Expand far clip plane so the layered GLSL sky dome (520m), clouds, and all 4 ridge rings (up to 360m) render unclipped
-  if (camera.far < 900) {
-    camera.far = 900;
+  // Expand far clip plane for sky dome/ridges and raise near slightly for 2x better depth precision (reduces Z-fighting flicker)
+  if (camera.far < 900 || camera.near < 0.35) {
+    camera.near = Math.max(camera.near, 0.35);
+    camera.far = Math.max(camera.far, 900);
     camera.updateProjectionMatrix();
   }
 
