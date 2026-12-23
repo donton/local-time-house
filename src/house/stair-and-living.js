@@ -95,11 +95,13 @@ function buildLiving(g) {
   clad(g, 'z', [16.55, 26.55], 16.52, -1, LY, [[23.55, 26.55, 0, 8]], 'living');
   RT.NOCUT = true;
   // A401.3: north wall = 8'-0" bench | 4'-6" stair | 1'-6" TV unit; west wall = 8'-0" bench | 2'-0" hearth
-  // Pit edge: the main-floor slab face, 1'-6" tall, along the kitchen side
-  box(g, [2.51, 16.52], [s, 0], [16.5, 16.54], 'concreteFloor', R);
+  // Pit edge: concrete behind sofa/TV unit, wood riser on the 4'-6" living room stair
+  box(g, [2.51, 10.51], [s, 0], [16.5, 16.54], 'concreteFloor', R);
+  box(g, [10.51, 15.01], [s, 0], [16.5, 16.54], 'woodStair', R);
+  box(g, [15.01, 16.52], [s, 0], [16.5, 16.54], 'concreteFloor', R);
   // 4'-6" stair up to the kitchen: 3 risers @ 6", 11" treads (A402.1, A401.3)
-  box(g, [10.51, 15.01], [s, -0.5], [16.54, 17.46], 'concreteFloor', R);
-  box(g, [10.51, 15.01], [s, -1.0], [17.46, 18.38], 'concreteFloor', R);
+  box(g, [10.51, 15.01], [s, -0.5], [16.54, 17.46], 'woodStair', R);
+  box(g, [10.51, 15.01], [s, -1.0], [17.46, 18.38], 'woodStair', R);
   // Low L-shaped sectional (owner's selection), on the A401.3 footprint: along the north pit edge and down the west
   // wall to the hearth, 2'-6" deep. Blue-gray woven upholstery on a fabric plinth, track arms, loose seat cushions
   // and a row of loose back cushions.
@@ -188,9 +190,15 @@ function buildLiving(g) {
   for (const p of flue.slice(1, -1)) { const sg = new THREE.SphereGeometry(FR, 16, 12); sg.translate(...p); addGeo(g, sg, 'steel', R); }
   rod(g, [FX, FTOP, FZ], [FX, FTOP + 0.35, FZ], FR + 0.12, 'steel', R);          // rain cap
   for (const y of [4.0, 7.5]) box(g, [FX - 0.04, FX + 0.04], [y - 0.04, y + 0.04], [27.4, FZ - FR + 0.02], 'steel', R); // wall straps
-  // built-in TV unit, 1'-6" deep × 8'-0", open shelves, tile topper (keynote 29), TV on the east wall
-  box(g, [15.01, 16.47], [s, s + 1.5], [16.55, 24.54], 'millwork', R);               // all wood; top flush with the main floor and the hearth (1'-6")
-  for (const [z0, z1] of [[18.5, 20.67], [20.84, 22.75], [22.92, 24.4]]) box(g, [15.0, 15.02], [s + 0.2, s + 1.3], [z0, z1], 'woodRiser', R);
+  // built-in TV unit, 1'-6" deep × 8'-0", truly hollowed-out open cubbies, TV on the east wall
+  // back panel + bottom plinth + top slab
+  box(g, [16.33, 16.47], [s, s + 1.5], [16.55, 24.54], 'millwork', R);
+  box(g, [15.01, 16.33], [s, s + 0.2], [16.55, 24.54], 'millwork', R);
+  box(g, [15.01, 16.33], [s + 1.3, s + 1.5], [16.55, 24.54], 'millwork', R);
+  // solid north end + vertical dividers + south end cheek (3 open cubbies: 18.5–20.67, 20.84–22.75, 22.92–24.4)
+  for (const [z0, z1] of [[16.55, 18.5], [20.67, 20.84], [22.75, 22.92], [24.4, 24.54]]) {
+    box(g, [15.01, 16.33], [s + 0.2, s + 1.3], [z0, z1], 'millwork', R);
+  }
   const tvBox = box(g, [16.4, 16.5], [s + 2.35, s + 5.55], [17.54, 22.98], 'frame', R);
   RT.FX_TV = { box: tvBox, center: [16.395, s + 3.95, 20.26], w: 5.3, h: 3.06, group: g };
   RT.NOCUT = false;
