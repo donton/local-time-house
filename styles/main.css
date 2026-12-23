@@ -189,8 +189,6 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-body); 
 #more-pop .slider { min-width: 0; }
 #more-pop .more-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--rule); padding-top: 9px; }
 #more-pop .more-tips { font-size: 11px; line-height: 1.4; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 8px; margin: 0; }
-#style-row .seg { display: flex; width: 100%; }
-#style-row .seg button { flex: 1; padding: 6px 6px; font-size: 11px; white-space: nowrap; text-align: center; }
 
 #info {
   right: max(16px, env(safe-area-inset-right, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); bottom: auto;

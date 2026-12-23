@@ -10,9 +10,9 @@ import { root } from '../house/site-and-floors.js';
 const stage = document.getElementById('stage');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, RT.maquette ? (LITE ? 1.15 : 2) : (LITE ? 1.15 : 1.25)));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, LITE ? 1.15 : 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = (RT.maquette || RT.firewatch) ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Shadows are re-rendered only when something changes (the scene is static; the camera does not affect them).
 renderer.shadowMap.autoUpdate = false;
 

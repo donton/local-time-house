@@ -44,22 +44,6 @@ export const state = {
   season: _initAndes.season,
 };
 
-function resolveMaquetteFlag() {
-  if (typeof location === 'undefined') return false;
-  const param = new URLSearchParams(location.search).get('style');
-  if (param === 'maquette') return true;
-  if (param === 'firewatch' || param === 'classic' || param === 'default') return false;
-  try { return localStorage.getItem('lth-style') === 'maquette'; } catch { return false; }
-}
-
-function resolveFirewatchFlag() {
-  if (typeof location === 'undefined') return false;
-  const param = new URLSearchParams(location.search).get('style');
-  if (param === 'firewatch') return true;
-  if (param === 'maquette' || param === 'classic' || param === 'default') return false;
-  try { return localStorage.getItem('lth-style') === 'firewatch'; } catch { return false; }
-}
-
 // Shared mutable runtime state across modules (avoids ES module live-binding reassignment issues)
 export const RT = {
   liveTime: true,
@@ -84,8 +68,7 @@ export const RT = {
   solids: [],
   grounds: [],
   lastFound: -1,
-  maquette: resolveMaquetteFlag(),
-  firewatch: resolveFirewatchFlag(),
+  firewatch: true,
   renderScene: null,
   onResize: null,
   onThemeUpdate: null,
@@ -93,7 +76,6 @@ export const RT = {
   onSeasonUpdate: null,
   styleAnimating: false,
   onStyleFrame: null,
-  maquetteReady: Promise.resolve(),
 };
 
 export function wake(n = 6) {

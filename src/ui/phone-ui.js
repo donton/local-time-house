@@ -84,15 +84,15 @@ $$('chip-night').addEventListener('click', () => { RT.liveTime = false; RT.liveS
 // move the More popover's controls into the sheet on phones (and back on desktop)
 const MORE_POP = $$('more-pop'), MORE_ROW = MORE_POP.querySelector('.more-row'), MORE_TIPS = MORE_POP.querySelector('.more-tips');
 const rowOf = id => $$(id).closest('.row');
-const PARTS = { explode: rowOf('explode'), sun: rowOf('suntime'), style: $$('style-row'), status: $$('status') };
+const PARTS = { explode: rowOf('explode'), sun: rowOf('suntime'), status: $$('status') };
 function layoutPhone(on) {
   document.body.classList.toggle('m', on);
   document.body.classList.toggle('touch-walk', on || IS_TOUCH_DEVICE);
   if (on) {
-    $$('pane-more').append(PARTS.sun, PARTS.explode, PARTS.style, MORE_ROW, PARTS.status, MORE_TIPS);
+    $$('pane-more').append(PARTS.sun, PARTS.explode, MORE_ROW, PARTS.status, MORE_TIPS);
     $$('mintro').classList.remove('gone');
   } else {
-    MORE_POP.append(PARTS.sun, PARTS.explode, PARTS.style, MORE_ROW, PARTS.status, MORE_TIPS);
+    MORE_POP.append(PARTS.sun, PARTS.explode, MORE_ROW, PARTS.status, MORE_TIPS);
     closeSheet();
   }
   applyState();

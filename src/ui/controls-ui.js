@@ -287,29 +287,3 @@ setInterval(() => {
   applyState();
 }, 60000);
 document.getElementById('btn-reset').addEventListener('click', () => { camera.position.copy(homePos()); controls.target.copy(HOME.target); controls.update(); });
-
-const stClassic = document.getElementById('st-classic');
-const stMaquette = document.getElementById('st-maquette');
-const stFirewatch = document.getElementById('st-firewatch');
-const currentStyle = RT.firewatch ? 'firewatch' : RT.maquette ? 'maquette' : 'classic';
-if (stClassic) stClassic.setAttribute('aria-pressed', String(currentStyle === 'classic'));
-if (stMaquette) stMaquette.setAttribute('aria-pressed', String(currentStyle === 'maquette'));
-if (stFirewatch) stFirewatch.setAttribute('aria-pressed', String(currentStyle === 'firewatch'));
-function setRenderStyle(next) {
-  if (next === currentStyle) return;
-  try {
-    if (next === 'classic') localStorage.removeItem('lth-style');
-    else localStorage.setItem('lth-style', next);
-  } catch {}
-  try { window.posthog?.capture?.('render_style_changed', { style: next }); } catch {}
-  const u = new URL(location.href);
-  if (next === 'classic') u.searchParams.delete('style');
-  else u.searchParams.set('style', next);
-  location.assign(u.toString());
-}
-stClassic?.addEventListener('click', () => setRenderStyle('classic'));
-stMaquette?.addEventListener('click', () => setRenderStyle('maquette'));
-stFirewatch?.addEventListener('click', () => setRenderStyle('firewatch'));
-
-// Wire Timeline & Build mode buttons through MODES (supporting dynamic import() lazy loading)
-

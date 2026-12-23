@@ -66,14 +66,9 @@ function animating() {
   return false;
 }
 
-// 5. Initial state & deep static geometry batching (before starting render loop so alternate styles never flash Classic)
-if (RT.firewatch) {
-  const { initFirewatchStyle } = await import('./systems/firewatch-style.js');
-  initFirewatchStyle();
-} else if (RT.maquette) {
-  const { initMaquetteStyle } = await import('./systems/maquette-style.js');
-  initMaquetteStyle();
-}
+// 5. Initial state & deep static geometry batching (always initialize Firewatch style before starting render loop)
+const { initFirewatchStyle } = await import('./systems/firewatch-style.js');
+initFirewatchStyle();
 applyState();
 batchSceneGeometries();
 
@@ -118,7 +113,6 @@ window.__house = {
   frame, TOUR_STOPS, floorAt, toW, GOV, TINY, wake,
   MATS, TWEENS, LAND, PATIO, WEST_DECK, GRILL, SKYLIGHTS, KIT, DR,
   FAN, FX_FIRE: RT.FX_FIRE, FX_TV: RT.FX_TV, FX_SHOWERS, FX_MIRRORS,
-  maquetteReady: () => RT.maquetteReady,
   setLiveTime: on => { RT.liveTime = !!on; RT.liveSync = null; },
   renderNow: () => { renderer.shadowMap.needsUpdate = true; if (RT.renderScene) RT.renderScene(); else renderer.render(scene, camera); RT.DIRTY = 0; RT.shadowFrames = 0; },
 };
