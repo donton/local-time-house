@@ -2213,10 +2213,14 @@ export function initFirewatchStyle() {
   // Position cool opposite fill light so the front south-east facade catches luminous blue-slate bounce
   fill.position.set(16, 12, 22);
 
-  // Balanced shadow bias eliminates cushion shadow-acne while keeping crisp window sun shafts
-  sun.shadow.radius = 2.6;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.035;
+  // Tighten shadow box around the house (~2.5x sharper) & ensure 2048x2048 map even on phones for silky-smooth sunbeams
+  sun.shadow.mapSize.set(2048, 2048);
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 75 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.radius = 3.2;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.045;
 
   const windUniform = { value: 0 };
   const styleUniforms = {
