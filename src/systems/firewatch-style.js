@@ -1037,13 +1037,11 @@ float fwPatch = smoothstep(0.45, 0.78, fwN2 * 0.65 + fwN1 * 0.35);
 float fwWoods = smoothstep(10.0, 26.0, length(fwXz) + (fwN1 - 0.5) * 10.0);
 float fwLawnMask = 1.0 - fwWoods;
 fwTint = mix(fwTint, fwDuff, clamp(fwWoods * 0.78 + fwPatch * 0.22, 0.0, 0.90));
-// Directional grass-blade stroke texture (crossed stretched noise, fades smoothly with distance so zero shimmer)
+// Subtle isotropic grass stipple (no stretched stripes, fades smoothly with distance)
 float fwCamD = length(vViewPosition);
-float fwStrokeFade = (1.0 - smoothstep(10.0, 48.0, fwCamD)) * (0.35 + fwLawnMask * 0.65);
-float fwStA = fwNoise(vec2(fwXz.x * 16.0 + fwXz.y * 3.5, fwXz.y * 2.6));
-float fwStB = fwNoise(vec2(fwXz.x * 3.8 - fwXz.y * 14.0, fwXz.x * 2.8) + 23.1);
-float fwStrokes = (fwStA * 0.55 + fwStB * 0.45) - 0.5;
-fwTint *= (1.0 + fwStrokes * 0.34 * fwStrokeFade);
+float fwStrokeFade = (1.0 - smoothstep(10.0, 44.0, fwCamD)) * (0.35 + fwLawnMask * 0.65);
+float fwStipple = (fwNoise(fwXz * 5.4 + 11.2) * 0.6 + fwNoise(fwXz * 11.8 + 29.7) * 0.4) - 0.5;
+fwTint *= (1.0 + fwStipple * 0.22 * fwStrokeFade);
 // Soft living wind-ripple wave rolling gently across the sunlit meadow
 float fwWave = sin(fwXz.x * 0.24 + fwXz.y * 0.16 - uFwTime * 0.85 + fwN1 * 3.2);
 fwTint *= (1.0 + fwWave * 0.055 * fwLawnMask);
@@ -1693,24 +1691,67 @@ function makeFallenLeafPatchTex() {
 }
 
 function buildGrassClumpPrototype() {
-  const parts = [];
-  const cBot = new THREE.Color(0x9ca186);
-  const cTop = new THREE.Color(0xffffff);
-  const center = new THREE.Vector3(0, 0.55, 0);
-  // 3 crossed softly arched meadow tuft cards so clumps look lush from any orbit angle
-  for (let i = 0; i < 3; i++) {
-    const rotY = (i / 3) * Math.PI + (i === 1 ? 0.14 : -0.08);
-    parts.push(
-      buildArchedCard(2.15, 1.48, 0.16, new THREE.Vector3(0, -0.06, 0), rotY, 0.06, 0, center, cBot, cTop, 0.0, 1.45)
-    );
+  const rng = makeRng(2718);
+  const cBot = new THREE.Color(0x6f7350);
+  const cTop = new THREE.Color(0xe6dfb8);
+  const tmp = new THREE.Color();
+  const verts = [];
+  const cols = [];
+  const nBlades = 11;
+  for (let b = 0; b < nBlades; b++) {
+    const a = (b / nBlades) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+    const rad = rng() * 0.58;
+    const bx = Math.cos(a) * rad;
+    const bz = Math.sin(a) * rad;
+    const h = 0.72 + rng() * 0.62;
+    const w = 0.055 + rng() * 0.025;
+    const lean = 0.14 + rng() * 0.28; // graceful slight outward arc, still mostly upright
+    const dx = Math.cos(a + (rng() - 0.5) * 0.5);
+    const dz = Math.sin(a + (rng() - 0.5) * 0.5);
+    // Perpendicular width axis
+    const px = -dz;
+    const pz = dx;
+    const segs = 3;
+    for (let s = 0; s < segs; s++) {
+      const t0 = s / segs;
+      const t1 = (s + 1) / segs;
+      const w0 = w * (1 - t0 * 0.85);
+      const w1 = w * (1 - t1 * 0.96);
+      const x0 = bx + dx * lean * t0 * t0, y0 = h * t0 - 0.04, z0 = bz + dz * lean * t0 * t0;
+      const x1 = bx + dx * lean * t1 * t1, y1 = h * t1 - 0.04, z1 = bz + dz * lean * t1 * t1;
+      const c0 = tmp.copy(cBot).lerp(cTop, Math.pow(t0, 0.85));
+      const r0 = c0.r, g0 = c0.g, b0 = c0.b;
+      const c1 = tmp.copy(cBot).lerp(cTop, Math.pow(t1, 0.85));
+      const r1 = c1.r, g1 = c1.g, b1 = c1.b;
+      if (s < segs - 1) {
+        // Quad as 2 triangles
+        verts.push(
+          x0 - px * w0, y0, z0 - pz * w0,
+          x0 + px * w0, y0, z0 + pz * w0,
+          x1 + px * w1, y1, z1 + pz * w1,
+          x0 - px * w0, y0, z0 - pz * w0,
+          x1 + px * w1, y1, z1 + pz * w1,
+          x1 - px * w1, y1, z1 - pz * w1
+        );
+        cols.push(r0, g0, b0, r0, g0, b0, r1, g1, b1, r0, g0, b0, r1, g1, b1, r1, g1, b1);
+      } else {
+        // Pointed grass blade tip
+        verts.push(
+          x0 - px * w0, y0, z0 - pz * w0,
+          x0 + px * w0, y0, z0 + pz * w0,
+          x1, y1, z1
+        );
+        cols.push(r0, g0, b0, r0, g0, b0, r1, g1, b1);
+      }
+    }
   }
-  const merged = mergeGeometries(parts, false);
-  parts.forEach(p => p.dispose());
-  // Point normals softly upward so grass roots match the terrain light with zero black bottoms
-  const nAttr = merged.attributes.normal;
-  for (let i = 0; i < nAttr.count; i++) nAttr.setXYZ(i, 0, 1, 0);
-  nAttr.needsUpdate = true;
-  return merged;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const norms = new Float32Array(verts.length);
+  for (let i = 0; i < norms.length; i += 3) { norms[i] = 0; norms[i + 1] = 1; norms[i + 2] = 0; }
+  geo.setAttribute('normal', new THREE.BufferAttribute(norms, 3));
+  return geo;
 }
 
 function buildFirewatchForestAndYard(windUniform, styleUniforms) {
@@ -1836,15 +1877,28 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     alphaTest: 0.36,
   });
   const grassMat = new THREE.MeshStandardMaterial({
-    color: 0x9aa65e,
-    map: grassTuftTex,
-    alphaTest: 0.36,
+    color: 0xa2a96e,
     side: THREE.DoubleSide,
     vertexColors: true,
-    roughness: 0.92,
+    roughness: 1.0,
+    metalness: 0.0,
     flatShading: false,
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.0,
   });
+  // Prevent gl_FrontFacing from flipping grass normals downward (fixes pitch-black backface blades)
+  {
+    const prevOBC = grassMat.onBeforeCompile;
+    const prevKey = grassMat.customProgramCacheKey;
+    grassMat.onBeforeCompile = (shader, r) => {
+      if (prevOBC) prevOBC(shader, r);
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`
+      );
+    };
+    grassMat.customProgramCacheKey = () => `${prevKey ? prevKey.call(grassMat) + '_' : ''}fwGrassUpNrm`;
+  }
   const fallenLeavesMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: fallenLeafTex,
@@ -2059,10 +2113,10 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   grassInst.castShadow = false;
   grassInst.receiveShadow = true;
   grassPlaces.forEach(([gx, gz, sc, rot, isCarpet], i) => {
-    dummy.position.set(gx, terrainY(gx, gz) - 0.06, gz);
+    dummy.position.set(gx, terrainY(gx, gz) - 0.04, gz);
     dummy.rotation.set(0, rot, 0);
-    const sy = isCarpet ? sc * (0.34 + rng() * 0.16) : sc * (0.52 + rng() * 0.26);
-    const sx = isCarpet ? sc * 1.48 : sc * 1.15;
+    const sy = isCarpet ? sc * (0.58 + rng() * 0.24) : sc * (0.76 + rng() * 0.30);
+    const sx = isCarpet ? sc * 1.05 : sc * 0.92;
     dummy.scale.set(sx, sy, sx);
     dummy.updateMatrix();
     grassInst.setMatrixAt(i, dummy.matrix);
