@@ -2287,8 +2287,8 @@ export function initFirewatchStyle() {
   const glowLights = styleMaterials(styleUniforms);
   const forest = buildFirewatchForestAndYard(windUniform, styleUniforms);
 
-  // Gentle cool-warm atmospheric fog
-  scene.fog = new THREE.FogExp2(0xd8d2d2, 0.0020);
+  // Clear, fog-free view
+  scene.fog = null;
 
   const syncFirewatchMood = () => {
     const m = getMoodPalette(state.season, state.sun, RT.nightOn);
