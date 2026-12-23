@@ -97,11 +97,11 @@ function buildLiving(g) {
   // A401.3: north wall = 8'-0" bench | 4'-6" stair | 1'-6" TV unit; west wall = 8'-0" bench | 2'-0" hearth
   // Pit edge: concrete behind sofa/TV unit, wood riser on the 4'-6" living room stair
   box(g, [2.51, 10.51], [s, 0], [16.5, 16.54], 'concreteFloor', R);
-  box(g, [10.51, 15.01], [s, 0], [16.5, 16.54], 'woodStair', R);
+  box(g, [10.51, 15.01], [-0.5, -0.005], [16.54, 16.58], 'woodStair', R);
   box(g, [15.01, 16.52], [s, 0], [16.5, 16.54], 'concreteFloor', R);
   // 4'-6" stair up to the kitchen: 3 risers @ 6", 11" treads (A402.1, A401.3)
-  box(g, [10.51, 15.01], [s, -0.5], [16.54, 17.46], 'woodStair', R);
-  box(g, [10.51, 15.01], [s, -1.0], [17.46, 18.38], 'woodStair', R);
+  box(g, [10.51, 15.01], [s + 0.002, -0.5], [16.58, 17.46], 'woodStair', R);
+  box(g, [10.51, 15.01], [s + 0.002, -1.0], [17.46, 18.38], 'woodStair', R);
   // Low L-shaped sectional (owner's selection), on the A401.3 footprint: along the north pit edge and down the west
   // wall to the hearth, 2'-6" deep. Blue-gray woven upholstery on a fabric plinth, track arms, loose seat cushions
   // and a row of loose back cushions.

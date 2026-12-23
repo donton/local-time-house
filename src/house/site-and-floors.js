@@ -29,7 +29,7 @@ function buildSite(g) {
   box(g, [-0.37, 48.43], fy, [-0.35, 0.49], 'foundation');
   box(g, [-0.37, 10.51], fy, [16.57, 17.42], 'foundation');
   box(g, [15.2, 48.43], fy, [16.57, 17.42], 'foundation');                      // (not across the pit steps, x 10.51–15.01)
-  box(g, [10.51, 15.2], [-0.5, 0], [16.54, 16.57], 'concreteFloor');            // riser from the main floor down to the first step
+  box(g, [15.01, 15.2], [-0.5, 0], [16.54, 16.57], 'concreteFloor');            // riser sliver beside the wood pit steps
   box(g, [-0.37, 0.48], fy, [-0.35, 17.42], 'foundation');
   box(g, [47.59, 48.43], fy, [-0.35, 17.42], 'foundation');
   // the sunken living room sits 1'-6" lower, so its foundation top is 1'-6" lower than the main house's
