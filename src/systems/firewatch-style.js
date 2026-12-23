@@ -1705,18 +1705,22 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     for (const c of PATIO.crowns) if (c) c.visible = false;
   }
 
-  // Quiet Firewatch-style procedural splat ground (zero repeating canvas textures, zero pasted images)
+  // Quiet Firewatch-style procedural splat ground (zero repeating canvas textures, zero pasted images, dead-matte)
   if (groundMat) {
     groundMat.map = null;
     groundMat.bumpMap = null;
-    groundMat.roughness = 0.96;
+    groundMat.roughness = 1.0;
+    groundMat.metalness = 0.0;
+    groundMat.envMapIntensity = 0.0;
     applyGroundDistanceFog(groundMat, styleUniforms);
     groundMat.needsUpdate = true;
   }
   if (clearMat) {
     clearMat.map = null;
     clearMat.bumpMap = null;
-    clearMat.roughness = 0.95;
+    clearMat.roughness = 1.0;
+    clearMat.metalness = 0.0;
+    clearMat.envMapIntensity = 0.0;
     clearMat.polygonOffset = true;
     clearMat.polygonOffsetFactor = -1;
     clearMat.polygonOffsetUnits = -2;
@@ -1735,7 +1739,9 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   if (fwDriveMat) {
     fwDriveMat.map = makeGravelDriveTex();
     fwDriveMat.color.setHex(0xcab59c);
-    fwDriveMat.roughness = 0.94;
+    fwDriveMat.roughness = 1.0;
+    fwDriveMat.metalness = 0.0;
+    fwDriveMat.envMapIntensity = 0.0;
     fwDriveMat.needsUpdate = true;
   }
   for (const dm of driveMeshes) {
