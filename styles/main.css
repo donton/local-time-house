@@ -293,29 +293,29 @@ body.m #snap-btn svg { width: 16px; height: 16px; }
 body.m #mode-exit { top: calc(10px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); width: 36px; height: 36px; font-size: 14px; }
 body.m.walking #mtitle, body.m.touring #mtitle,
 body.m.walking #mlive-pill, body.m.touring #mlive-pill { display: none; }
-body.m #mbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; position: fixed; z-index: 8;
+body.m #mbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; position: fixed; z-index: 8;
   left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 5px;
-  max-width: 440px; margin: 0 auto;
-  border-radius: 18px; background: var(--card-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--rule); box-shadow: 0 8px 28px rgba(24, 21, 22, 0.14); }
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding: 4px;
+  max-width: 340px; margin: 0 auto;
+  border-radius: 16px; background: var(--card-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--rule); box-shadow: 0 6px 22px rgba(24, 21, 22, 0.13); }
 body.m.walking #mbar, body.m.touring #mbar { display: none; }
-#mbar button { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 7px 4px 6px; min-height: 54px;
-  border: 0; border-radius: 13px; background: transparent; color: var(--muted);
-  font: 700 11px/1 var(--font-body); letter-spacing: 0.01em; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+#mbar button { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 5px 2px 4px; min-height: 44px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--muted);
+  font: 700 10px/1 var(--font-body); letter-spacing: 0.01em; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease; }
 #mbar button:active { transform: scale(0.96); }
-#mbar button svg { width: 22px; height: 22px; }
+#mbar button svg { width: 18px; height: 18px; }
 #mbar button[aria-pressed="true"] { color: var(--active-ink); background: var(--active-bg); box-shadow: 0 1px 4px rgba(24, 21, 22, 0.08); }
 #mbar .starbtn { color: var(--accent); }
-#mbar .starbtn b { font: 600 11px var(--font-mono); font-variant-numeric: tabular-nums; }
-body.m #mchips { display: flex; justify-content: safe center; gap: 8px; position: fixed; z-index: 7;
+#mbar .starbtn b { font: 600 10.5px var(--font-mono); font-variant-numeric: tabular-nums; }
+body.m #mchips { display: flex; justify-content: safe center; gap: 6px; position: fixed; z-index: 7;
   left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px)); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 0; }
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px)); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 0; }
 body.m #mchips::-webkit-scrollbar { display: none; }
 body.m.walking #mchips, body.m.touring #mchips { display: none; }
-#mchips button { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 9px 13px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--ink); font: 700 12.5px/1 var(--font-body); box-shadow: 0 2px 10px rgba(24, 21, 22, 0.08); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-#mchips button svg { width: 14px; height: 14px; flex: none; }
+#mchips button { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--ink); font: 700 11.5px/1 var(--font-body); box-shadow: 0 2px 8px rgba(24, 21, 22, 0.08); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#mchips button svg { width: 13px; height: 13px; flex: none; }
 #mscrim { display: none; }
 body.m #mscrim { display: block; position: fixed; inset: 0; z-index: 9; background: rgba(24, 21, 22, 0.24); opacity: 0; pointer-events: none; transition: opacity 0.22s ease; }
 body.m #mscrim.open { opacity: 1; pointer-events: auto; }
@@ -341,8 +341,8 @@ body.m #msheet .more-row .tog, body.m #msheet .more-row .btn { box-sizing: borde
 body.m #msheet .more-row .btn.subtle { background: transparent; border: 1px solid var(--rule); color: var(--ink); }
 body.m #msheet .more-row .actions { display: contents; }
 body.m #msheet .more-tips { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
-body.m #info { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
-body.m #mintro { display: block; position: fixed; z-index: 7; left: 12px; right: 12px; bottom: calc(134px + env(safe-area-inset-bottom, 0px)); padding: 12px 14px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 400 14px/1.35 var(--font-body); text-align: center; transition: opacity 0.4s; }
+body.m #info { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+body.m #mintro { display: block; position: fixed; z-index: 7; left: 12px; right: 12px; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); padding: 12px 14px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 400 14px/1.35 var(--font-body); text-align: center; transition: opacity 0.4s; }
 body.m #mintro.gone, body.m.walking #mintro, body.m.touring #mintro { opacity: 0; pointer-events: none; display: none; }
 body.m #mintro b { display: block; font: 700 17px/1.15 var(--font-display); letter-spacing: -0.02em; margin-bottom: 3px; }
 /* walking on a phone or touch tablet: stick on the left, big Use button on the right */
