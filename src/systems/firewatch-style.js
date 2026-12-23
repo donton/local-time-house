@@ -1785,8 +1785,8 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   pineCrownInst.castShadow = true;
   pineCrownInst.receiveShadow = true;
   pines.forEach((t, i) => {
-    const sy = t.h * 1.12;
-    const sx = (22 + t.k * 10) * 1.25;
+    const sy = t.h * 0.72;
+    const sx = (22 + t.k * 10) * 0.85;
     dummy.position.set(t.x, t.y - 0.5, t.z);
     dummy.rotation.set(0, t.k * 6.28, 0);
     dummy.scale.set(sx, sy, sx);
@@ -1807,8 +1807,8 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   decidLeafInst.castShadow = true;
   decidLeafInst.receiveShadow = true;
   decid.forEach((t, i) => {
-    const sy = t.h * 1.08;
-    const sx = (24 + t.k * 12) * 1.22;
+    const sy = t.h * 0.70;
+    const sx = (24 + t.k * 12) * 0.82;
     dummy.position.set(t.x, t.y - 0.5, t.z);
     dummy.rotation.set(0, t.k * 6.28, 0);
     dummy.scale.set(sx, sy, sx);
