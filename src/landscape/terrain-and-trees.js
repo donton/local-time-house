@@ -63,9 +63,6 @@ exteriorLightsOnly(groundMat); exteriorLightsOnly(clearMat); exteriorLightsOnly(
   for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)) - 0.14);
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, groundMat); m.receiveShadow = true; m.name = 'terrain'; LAND.add(m);
-  // lawn/meadow clearing feathered softly into the surrounding woods
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(64, 64).rotateX(-Math.PI / 2).translate(CX, LV.GRADE - 0.03, CZ), clearMat);
-  pad.receiveShadow = true; LAND.add(pad);
   // rounded turnaround / parking court at the end of the path, then a 12' gravel drive winding off south-east through the woods;
   // built as a dense ribbon so it follows the terrain
   const park = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), driveMat);
