@@ -216,6 +216,8 @@ function buildSkyDome() {
         // Tiny dither to eliminate gradient banding
         col += (hash21(gl_FragCoord.xy) - 0.5) * 0.006;
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
