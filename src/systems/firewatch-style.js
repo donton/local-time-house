@@ -128,13 +128,13 @@ function getMoodPalette(season, sunHour, night) {
     fogDensity: 0.0022 + duskT * 0.0005,
     sunCol,
     sunDisc: lerpColor(new THREE.Color(), 0xfffaf0, 0xfff0cc, duskT),
-    sunI: 3.95 - duskT * 0.40,
+    sunI: 4.10 - duskT * 0.45,
     hemiSky,
     hemiGround,
-    hemiI: 0.68 - duskT * 0.14,
+    hemiI: 1.05 - duskT * 0.22,
     fillCol: lerpColor(new THREE.Color(), 0x92b4db, 0x8c9bc4, duskT),
     fillI: 0.0,
-    exposure: 1.18 + duskT * 0.04,
+    exposure: 1.16 + duskT * 0.04,
     stars: Math.max(0, (duskT - 0.65) / 0.35) * 0.45,
     ridgeCols,
     // Keep fake warm interior glow lights OFF during full daylight; fade them in only at twilight/dusk
@@ -562,31 +562,27 @@ function buildCozyInteriors() {
 }
 
 function makeBirchPlywoodTex() {
-  // 1 wide rotary-cut Baltic birch sheet per 4ft worldUV tile (matches warm honey-peach reference photo — NO vertical stripes)
+  // 1 wide rotary-cut Baltic birch sheet per 4ft worldUV tile — quiet, warm honey-peach, whisper-subtle grain, zero horizontal seam
   return makeTiledCanvasTex(512, 1, 1, (g, s) => {
     const rng = makeRng(8317);
-    const base = g.createLinearGradient(0, 0, s, s * 0.6);
-    base.addColorStop(0.0, '#e3be96');
-    base.addColorStop(0.5, '#eccba6');
-    base.addColorStop(1.0, '#dfb58b');
-    g.fillStyle = base;
+    g.fillStyle = '#e8c59e';
     g.fillRect(0, 0, s, s);
 
-    // Broad, soft rotary-cut birch veneer clouds (characteristic gentle swirling figure, no narrow stripes)
-    for (let i = 0; i < 42; i++) {
+    // Very soft, wide rotary-cut birch veneer clouds (barely-there warmth variation)
+    for (let i = 0; i < 20; i++) {
       const x = rng() * s;
       const y = rng() * s;
-      const rx = 48 + rng() * 110;
-      const ry = 85 + rng() * 180;
-      const rot = (rng() - 0.5) * 0.45;
+      const rx = 64 + rng() * 120;
+      const ry = 100 + rng() * 190;
+      const rot = (rng() - 0.5) * 0.35;
       const warm = rng() < 0.52;
-      const gr = g.createRadialGradient(x, y, rx * 0.08, x, y, Math.max(rx, ry));
+      const gr = g.createRadialGradient(x, y, rx * 0.1, x, y, Math.max(rx, ry));
       if (warm) {
-        gr.addColorStop(0.0, 'rgba(248, 224, 192, 0.24)');
-        gr.addColorStop(1.0, 'rgba(248, 224, 192, 0.0)');
+        gr.addColorStop(0.0, 'rgba(248, 228, 200, 0.09)');
+        gr.addColorStop(1.0, 'rgba(248, 228, 200, 0.0)');
       } else {
-        gr.addColorStop(0.0, 'rgba(186, 138, 96, 0.16)');
-        gr.addColorStop(1.0, 'rgba(186, 138, 96, 0.0)');
+        gr.addColorStop(0.0, 'rgba(190, 144, 102, 0.065)');
+        gr.addColorStop(1.0, 'rgba(190, 144, 102, 0.0)');
       }
       g.save();
       g.translate(x, y);
@@ -599,23 +595,23 @@ function makeBirchPlywoodTex() {
       g.restore();
     }
 
-    // Ultra-delicate wavy rotary-cut grain lines (very low opacity so panels read smooth and calm)
-    for (let i = 0; i < 36; i++) {
+    // Whisper-subtle wavy grain lines
+    for (let i = 0; i < 18; i++) {
       const x0 = rng() * s;
-      const drift = (rng() - 0.5) * 90;
-      g.strokeStyle = i % 3 === 0 ? 'rgba(176, 128, 86, 0.055)' : 'rgba(255, 238, 214, 0.065)';
-      g.lineWidth = 4 + rng() * 8;
+      const drift = (rng() - 0.5) * 70;
+      g.strokeStyle = i % 3 === 0 ? 'rgba(176, 130, 88, 0.025)' : 'rgba(255, 240, 218, 0.030)';
+      g.lineWidth = 5 + rng() * 9;
       g.beginPath();
       g.moveTo(x0, 0);
       g.bezierCurveTo(x0 + drift, s * 0.32, x0 - drift * 0.6, s * 0.68, x0 + drift * 0.25, s);
       g.stroke();
     }
 
-    // Single crisp hairline shadow-gap joint seam between wide 4ft plywood sheets
-    g.fillStyle = 'rgba(122, 86, 56, 0.42)';
-    g.fillRect(0, 0, 2, s);
-    g.fillStyle = 'rgba(255, 236, 210, 0.22)';
-    g.fillRect(2, 0, 1, s);
+    // Clean, quiet hairline joint seam between wide 4ft plywood sheets
+    g.fillStyle = 'rgba(130, 94, 62, 0.24)';
+    g.fillRect(0, 0, 1.5, s);
+    g.fillStyle = 'rgba(255, 238, 214, 0.12)';
+    g.fillRect(1.5, 0, 1, s);
   });
 }
 
@@ -2300,6 +2296,17 @@ export function initFirewatchStyle() {
     motes.mat.opacity = m.moteOpacity;
   };
 
+  let baseExposure = 1.16;
+  let curExposure = 1.16;
+  const _inMinX = -23.6 * FT, _inMaxX = 24.0 * FT;
+  const _inMinZ = -13.0 * FT, _inMaxZ = 13.1 * FT;
+
+  const isCamIndoors = () => {
+    const p = camera.position;
+    if (p.y < -0.6 || p.y > 6.8) return false;
+    return p.x > _inMinX && p.x < _inMaxX && p.z > _inMinZ && p.z < _inMaxZ;
+  };
+
   RT.onSunUpdate = syncFirewatchMood;
   RT.onThemeUpdate = syncFirewatchMood;
   RT.onSeasonUpdate = name => {
@@ -2311,11 +2318,23 @@ export function initFirewatchStyle() {
     windUniform.value += dt;
     motes.step(dt);
     clouds.step(dt);
+    // Gentle camera eye-exposure lift when walking indoors during daylight (no fake lights needed)
+    const closed = state.roof && state.walls === 'up';
+    const targetExp = (!RT.nightOn && closed && isCamIndoors()) ? baseExposure + 0.38 : baseExposure;
+    if (Math.abs(targetExp - curExposure) > 0.002) {
+      curExposure += (targetExp - curExposure) * Math.min(1, dt * 3.5);
+      renderer.toneMappingExposure = curExposure;
+    }
   };
 
   // Sync exterior grass/ground/trees cleanly
+  const _origSync = syncFirewatchMood;
+  RT.onSunUpdate = () => { _origSync(); baseExposure = renderer.toneMappingExposure; };
+  RT.onThemeUpdate = RT.onSunUpdate;
+  RT.onSeasonUpdate = name => { applyFirewatchSeason(name, forest); _origSync(); baseExposure = renderer.toneMappingExposure; };
   applyFirewatchSeason(state.season, forest);
-  syncFirewatchMood();
+  _origSync();
+  baseExposure = curExposure = renderer.toneMappingExposure;
   markShadows();
   wake(10);
 }
