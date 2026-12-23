@@ -1035,20 +1035,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.94, 0.8
 // Gentle darkening farther out into the woods (soft framing around the sunlit clearing)
 float fwRing = smoothstep(14.0, 42.0, length(fwXz));
 diffuseColor.rgb *= mix(1.04, 0.86, fwRing);`
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `// True Firewatch posterized distance gradient so hillsides melt into the slate-blue ridge rings
-float fwDist = length(vViewPosition);
-float fwMidT = smoothstep(26.0, 92.0, fwDist) * 0.38;
-float fwFarT = smoothstep(72.0, 175.0, fwDist) * 0.62;
-outgoingLight = mix(outgoingLight, uFwFogNearCol, fwMidT);
-outgoingLight = mix(outgoingLight, uFwFogFarCol, fwFarT);
-#include <opaque_fragment>`
       );
   };
   mat.customProgramCacheKey = () =>
-    `${prevKey ? prevKey.call(mat) + '_' : ''}fwGroundSplatFog${mat.userData?.extLights ? '_ext' : ''}`;
+    `${prevKey ? prevKey.call(mat) + '_' : ''}fwGroundSplat${mat.userData?.extLights ? '_ext' : ''}`;
   mat.needsUpdate = true;
 }
 
