@@ -208,7 +208,7 @@ function fixtures() {
     (F.D1 || []).forEach(([x, z]) => {                                            // pendant: round paper lantern, 24" Ø
       const top = ceilAt(floor, x, z), r = 1.0, cy = 2.5 + 2.75 + r;               // bottom ≈33" above the table top
       const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, top - (cy + r), 6), trimMat); cord.position.set(x, (top + cy + r) / 2, z); R.add(cord);
-      const lantern = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), paperMat); lantern.position.set(x, cy, z); lantern.castShadow = true; g.add(lantern);
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), paperMat); lantern.position.set(x, cy, z); lantern.castShadow = true; lantern.receiveShadow = true; g.add(lantern);
       for (let k = -3; k <= 3; k++) {                                              // faint wire ribs of a paper lantern
         const rr = Math.sqrt(1 - (k / 4) ** 2) * r;
         const rib = new THREE.Mesh(new THREE.TorusGeometry(rr + 0.003, 0.006, 4, 48), ribMat); rib.rotation.x = Math.PI / 2; rib.position.set(x, cy + (k / 4) * r, z); g.add(rib);
