@@ -4,7 +4,7 @@
 // drifting golden dust motes / dusk fireflies, and cozy glowing window interiors at 60 FPS.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FT, LV, LITE } from '../config/constants.js';
+import { FT, LV, LITE, DINING_CENTER } from '../config/constants.js';
 import { RT, state, smoke, markShadows, wake } from '../core/state.js';
 import { MATS, exteriorLightsOnly } from '../core/materials.js';
 import { G } from '../house/site-and-floors.js';
@@ -460,6 +460,223 @@ function buildCozyInteriors() {
   bedThrow.receiveShadow = true;
   bedThrow.userData = { room: 'bedroom' };
   G.loft.add(bedThrow);
+
+  // Fix wood-stove flue vertical gap in living room (connects stove body top hy+2.0 cleanly up into angled elbow)
+  const flueRiser = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.255, 0.255, 0.95, 16),
+    MATS.steel || new THREE.MeshStandardMaterial({ color: 0x2a2d3a, roughness: 0.45, metalness: 0.35 })
+  );
+  flueRiser.position.set(12.23, LV.SUNKEN + 1.5 + 2.38, 25.7);
+  flueRiser.castShadow = true;
+  flueRiser.receiveShadow = true;
+  flueRiser.userData = { room: 'living' };
+  G.ground.add(flueRiser);
+
+  // Framed Firewatch / Andy's Room inspired mountain prints (zero external downloads)
+  const makeFramedPrint = (w, h, parent, pos, rotY, room, variant) => {
+    const tex = makeMountainArtTex(variant);
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xd9be95, roughness: 0.72, envMapIntensity: 0.22 }); // pale birch frame
+    const artMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, envMapIntensity: 0.10 });
+    const grp = new THREE.Group();
+    grp.position.set(pos[0], pos[1], pos[2]);
+    grp.rotation.y = rotY;
+    grp.userData = { room };
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, h + 0.26, 0.09), frameMat);
+    backing.castShadow = true;
+    backing.receiveShadow = true;
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), artMat);
+    art.position.z = 0.048;
+    grp.add(backing, art);
+    parent.add(grp);
+  };
+  // Living room west birch plywood wall, centered above the sofa
+  makeFramedPrint(3.2, 4.0, G.ground, [2.61, 4.55, 21.8], Math.PI / 2, 'living', 0);
+  // Primary bedroom north wall, centered above the king bed headboard
+  makeFramedPrint(4.2, 2.8, G.loft, [32.9, LV.LOFT + 5.15, 6.02], 0, 'bedroom', 1);
+
+  // Living room round coffee table accents (cx=10.4, cz=22.15, ty=LV.SUNKEN+1.25)
+  const cty = LV.SUNKEN + 1.25;
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.28, 14), creamMat);
+  mug.position.set(10.95, cty + 0.14, 22.45);
+  mug.castShadow = true;
+  mug.userData = { room: 'living' };
+  G.ground.add(mug);
+  const book1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.11, 0.95), rustMat);
+  book1.position.set(9.88, cty + 0.055, 21.75);
+  book1.rotation.y = 0.22;
+  book1.castShadow = true;
+  book1.userData = { room: 'living' };
+  G.ground.add(book1);
+  const book2 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 0.80), sageMat);
+  book2.position.set(9.90, cty + 0.155, 21.77);
+  book2.rotation.y = 0.08;
+  book2.castShadow = true;
+  book2.userData = { room: 'living' };
+  G.ground.add(book2);
+
+  // Dining table ceramic fruit bowl (cheerful Toy Story color pop against the green dining table)
+  const [dtx, dtz] = DINING_CENTER;
+  const dty = 2.50;
+  const bowlGeo = new THREE.SphereGeometry(0.55, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.48);
+  const bowl = new THREE.Mesh(bowlGeo, new THREE.MeshStandardMaterial({ color: 0xf4ecdc, roughness: 0.48, side: THREE.DoubleSide, envMapIntensity: 0.30 }));
+  bowl.scale.set(1.0, 0.52, 1.0);
+  bowl.rotation.x = Math.PI;
+  bowl.position.set(dtx + 0.25, dty + 0.29, dtz + 0.55);
+  bowl.castShadow = true;
+  bowl.userData = { room: 'dining' };
+  G.ground.add(bowl);
+  const fruitSpecs = [
+    [-0.18, 0.21, -0.08, 0.17, 0xe07b39], // orange
+    [0.14, 0.20, -0.10, 0.16, 0xc74236],  // red apple
+    [0.02, 0.22, 0.14, 0.16, 0xe5b94c],   // golden pear
+  ];
+  for (const [fx, fy, fz, fr, col] of fruitSpecs) {
+    const f = new THREE.Mesh(
+      new THREE.SphereGeometry(fr, 12, 10),
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.52, envMapIntensity: 0.28 })
+    );
+    f.position.set(dtx + 0.25 + fx, dty + fy, dtz + 0.55 + fz);
+    f.castShadow = true;
+    f.userData = { room: 'dining' };
+    G.ground.add(f);
+  }
+
+  // Cozy terracotta potted plant near the sunny living-room south window
+  const potMat = new THREE.MeshStandardMaterial({ color: 0xc26c48, roughness: 0.88, envMapIntensity: 0.20 });
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.40, 0.95, 14), potMat);
+  pot.position.set(14.9, LV.SUNKEN + 0.475, 22.8);
+  pot.castShadow = true;
+  pot.receiveShadow = true;
+  pot.userData = { room: 'living' };
+  G.ground.add(pot);
+  const plantLeafMat = new THREE.MeshStandardMaterial({ color: 0x528061, roughness: 0.86, flatShading: false, envMapIntensity: 0.24 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), plantLeafMat);
+    leaf.scale.set(1.25, 0.42, 0.72);
+    leaf.position.set(14.9 + Math.cos(a) * 0.34, LV.SUNKEN + 1.15 + (i % 2) * 0.22, 22.8 + Math.sin(a) * 0.34);
+    leaf.rotation.set(0.28, -a, -0.35);
+    leaf.castShadow = true;
+    leaf.userData = { room: 'living' };
+    G.ground.add(leaf);
+  }
+}
+
+function makeBirchPlywoodTex() {
+  return makeTiledCanvasTex(512, 2, 2, (g, s) => {
+    const rng = makeRng(8317);
+    // Warm creamy-blonde Baltic birch base
+    const base = g.createLinearGradient(0, 0, s, 0);
+    base.addColorStop(0.0, '#eadbbf');
+    base.addColorStop(0.5, '#f1e4cb');
+    base.addColorStop(1.0, '#e6d5b7');
+    g.fillStyle = base;
+    g.fillRect(0, 0, s, s);
+
+    // Subtle vertical sheet-to-sheet tone variation (like real 4' birch ply sheets)
+    const panels = 2;
+    const pw = s / panels;
+    for (let p = 0; p < panels; p++) {
+      g.fillStyle = p % 2 === 0 ? 'rgba(255,248,232,0.16)' : 'rgba(196,166,124,0.12)';
+      g.fillRect(p * pw, 0, pw, s);
+      // Soft sweeping birch grain streaks
+      for (let i = 0; i < 65; i++) {
+        const x0 = p * pw + rng() * pw;
+        const drift = (rng() - 0.5) * 18;
+        const alpha = 0.04 + rng() * 0.07;
+        g.strokeStyle = rng() < 0.72 ? `rgba(176,142,102,${alpha})` : `rgba(255,250,238,${alpha * 1.1})`;
+        g.lineWidth = 1.2 + rng() * 2.8;
+        g.beginPath();
+        g.moveTo(x0, 0);
+        g.bezierCurveTo(x0 + drift, s * 0.33, x0 - drift * 0.7, s * 0.66, x0 + drift * 0.4, s);
+        g.stroke();
+      }
+      // Faint cathedral veneer swirls
+      for (let k = 0; k < 2; k++) {
+        const cx = p * pw + pw * (0.28 + rng() * 0.44);
+        const cy = s * (0.2 + rng() * 0.6);
+        for (let r = 1; r <= 4; r++) {
+          g.strokeStyle = `rgba(168,132,92,${0.055})`;
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.ellipse(cx, cy, r * 12, r * 42, 0, 0, Math.PI * 2);
+          g.stroke();
+        }
+      }
+      // Subtle vertical plywood joint seam
+      g.fillStyle = 'rgba(148,116,80,0.30)';
+      g.fillRect(p * pw, 0, 2, s);
+    }
+  });
+}
+
+function makeFabricWeaveTex() {
+  return makeTiledCanvasTex(128, 6, 6, (g, s) => {
+    g.fillStyle = '#e5e3de';
+    g.fillRect(0, 0, s, s);
+    const step = 4;
+    for (let y = 0; y < s; y += step) {
+      g.fillStyle = y % (step * 2) === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(60,56,52,0.10)';
+      g.fillRect(0, y, s, 2);
+    }
+    for (let x = 0; x < s; x += step) {
+      g.fillStyle = x % (step * 2) === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(60,56,52,0.09)';
+      g.fillRect(x, 0, 2, s);
+    }
+  });
+}
+
+function makeMountainArtTex(variant = 0) {
+  return makeCanvasTex(256, (g, s) => {
+    // Calm Firewatch + Andy's Room inspired sky & layered hills print
+    const sky = g.createLinearGradient(0, 0, 0, s);
+    if (variant === 0) {
+      sky.addColorStop(0.0, '#4f7ea6');
+      sky.addColorStop(0.55, '#a8c8dc');
+      sky.addColorStop(1.0, '#f2d6b6');
+    } else {
+      sky.addColorStop(0.0, '#5a8ab5');
+      sky.addColorStop(0.60, '#b5d4e6');
+      sky.addColorStop(1.0, '#f5e4cb');
+    }
+    g.fillStyle = sky;
+    g.fillRect(0, 0, s, s);
+
+    // Puffy Andy's-room cream cloud
+    g.fillStyle = '#fbf4e8';
+    const cy = variant === 0 ? s * 0.28 : s * 0.32;
+    g.beginPath();
+    g.arc(s * 0.36, cy, s * 0.10, 0, Math.PI * 2);
+    g.arc(s * 0.48, cy - s * 0.04, s * 0.12, 0, Math.PI * 2);
+    g.arc(s * 0.62, cy + s * 0.01, s * 0.09, 0, Math.PI * 2);
+    g.fill();
+
+    // Soft glowing sun disc
+    g.fillStyle = variant === 0 ? '#fff0c8' : '#ffe3ad';
+    g.beginPath();
+    g.arc(variant === 0 ? s * 0.72 : s * 0.24, s * 0.24, s * 0.075, 0, Math.PI * 2);
+    g.fill();
+
+    // 3 stepped Firewatch mountain silhouettes
+    const layers = [
+      { col: '#7c8fae', y: 0.56, a: 0.08, ph: 0.8 },
+      { col: '#4e6c80', y: 0.68, a: 0.07, ph: 2.1 },
+      { col: '#2f4e52', y: 0.80, a: 0.06, ph: 3.4 },
+    ];
+    for (const L of layers) {
+      g.fillStyle = L.col;
+      g.beginPath();
+      g.moveTo(0, s);
+      for (let x = 0; x <= s; x += 4) {
+        const t = x / s;
+        const y = s * (L.y - Math.sin(t * Math.PI * 2.2 + L.ph) * L.a - Math.cos(t * Math.PI * 4.5) * L.a * 0.35);
+        g.lineTo(x, y);
+      }
+      g.lineTo(s, s);
+      g.closePath();
+      g.fill();
+    }
+  });
 }
 
 function styleMaterials(styleUniforms) {
@@ -488,6 +705,42 @@ function styleMaterials(styleUniforms) {
   tintMat('steel', 0x2a2d3a, 0.36, 0.38, 0.72, 0.12, 0.14);
   tintMat('chalk', 0xf4e8d4, 0.94, 0.0, 0.12, 0.0, 0.0);         // Warm matte cream plaster (pure real sunlight & shadows)
   tintMat('gravel', 0x8e836a, 0.96, 0.0, 0.16, 0.0, 0.10);       // Soft earthy mossy drip-strip (less sharp cutout edge)
+
+  // Blonde Baltic birch plywood paneling for living room & stairwell walls
+  if (MATS.woodPanel) {
+    MATS.woodPanel.map = makeBirchPlywoodTex();
+    MATS.woodPanel.color.setHex(0xffffff);
+    MATS.woodPanel.roughness = 0.78;
+    MATS.woodPanel.metalness = 0.0;
+    MATS.woodPanel.envMapIntensity = 0.18;
+    MATS.woodPanel.needsUpdate = true;
+  }
+
+  // Tactile woven fabric on sectional sofa & living room rug
+  const weaveTex = makeFabricWeaveTex();
+  if (MATS.sofa) {
+    MATS.sofa.map = weaveTex;
+    MATS.sofa.color.setHex(0x526982); // richer Firewatch slate-denim
+    MATS.sofa.roughness = 0.95;
+    MATS.sofa.metalness = 0.0;
+    MATS.sofa.envMapIntensity = 0.10;
+    MATS.sofa.shadowSide = THREE.FrontSide; // eliminate grazing-angle diagonal shadow wedge on cushions
+    MATS.sofa.needsUpdate = true;
+  }
+  if (MATS.sofaBase) {
+    MATS.sofaBase.map = weaveTex;
+    MATS.sofaBase.color.setHex(0x41556b);
+    MATS.sofaBase.roughness = 0.96;
+    MATS.sofaBase.envMapIntensity = 0.10;
+    MATS.sofaBase.needsUpdate = true;
+  }
+  if (MATS.rug) {
+    MATS.rug.map = weaveTex;
+    MATS.rug.color.setHex(0x8e3330); // warm vintage wine-red woven rug
+    MATS.rug.roughness = 0.97;
+    MATS.rug.envMapIntensity = 0.08;
+    MATS.rug.needsUpdate = true;
+  }
 
   // Soften the parked EV sedan & charger post so they blend naturally into the Firewatch palette
   if (CAR?.paint) {
