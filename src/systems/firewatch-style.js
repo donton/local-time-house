@@ -712,9 +712,9 @@ function styleMaterials(styleUniforms) {
   tintMat('chalk', 0xf4e8d4, 0.94, 0.0, 0.12, 0.0, 0.0);         // Warm matte cream plaster (pure real sunlight & shadows)
   tintMat('gravel', 0x8e836a, 0.96, 0.0, 0.16, 0.0, 0.10);       // Soft earthy mossy drip-strip (less sharp cutout edge)
 
-  // Wide-sheet warm honey-peach Baltic birch plywood paneling (shared by living/stair walls, stairs & built-in millwork)
+  // Wide-sheet warm honey-peach Baltic birch plywood paneling (shared by living/stair walls, stairs, millwork & tall kitchen oak panel)
   const birchPlyTex = makeBirchPlywoodTex();
-  for (const name of ['woodPanel', 'woodStair', 'millwork']) {
+  for (const name of ['woodPanel', 'woodStair', 'millwork', 'oak']) {
     const m = MATS[name];
     if (!m) continue;
     m.map = birchPlyTex;
