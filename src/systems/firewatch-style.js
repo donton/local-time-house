@@ -1712,6 +1712,11 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     clearMat.polygonOffsetUnits = -2;
     applyGroundDistanceFog(clearMat, styleUniforms);
     clearMat.needsUpdate = true;
+    // Lock transparent draw order: clearing pad (-2) → fallen leaves (-1) → window glass (0)
+    // so looking through the big living room window never swaps draw order / flickers
+    for (const ch of LAND.children) {
+      if (ch.isMesh && ch.material === clearMat) ch.renderOrder = -2;
+    }
   }
   const driveMeshes = LAND.children.filter(
     ch => ch.isMesh && ch.material?.isMeshStandardMaterial && ch.material.side === THREE.DoubleSide && ch.material.color
@@ -2032,6 +2037,7 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
   const fallenLeavesInst = new THREE.InstancedMesh(leafPatchGeo, fallenLeavesMat, leafPatchPlaces.length);
   fallenLeavesInst.castShadow = false;
   fallenLeavesInst.receiveShadow = true;
+  fallenLeavesInst.renderOrder = -1;
   leafPatchPlaces.forEach(([lx, lz, sc, rot], i) => {
     const ly = terrainY(lx, lz) + 0.06;
     dummy.position.set(lx, ly, lz);
