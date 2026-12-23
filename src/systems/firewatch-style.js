@@ -131,10 +131,10 @@ function getMoodPalette(season, sunHour, night) {
     sunI: 3.95 - duskT * 0.40,
     hemiSky,
     hemiGround,
-    hemiI: 0.44 - duskT * 0.08,
+    hemiI: 0.68 - duskT * 0.14,
     fillCol: lerpColor(new THREE.Color(), 0x92b4db, 0x8c9bc4, duskT),
     fillI: 0.0,
-    exposure: 1.12 + duskT * 0.04,
+    exposure: 1.18 + duskT * 0.04,
     stars: Math.max(0, (duskT - 0.65) / 0.35) * 0.45,
     ridgeCols,
     // Keep fake warm interior glow lights OFF during full daylight; fade them in only at twilight/dusk
@@ -386,19 +386,19 @@ function buildCozyInteriors() {
 
   // Living room L-sectional sofa (matches stair-and-living.js SOFA coordinates)
   const ys = LV.SUNKEN + 1.5; // seat top
-  const p1 = buildSoftPillow(1.55, 1.15, 0.55, rustMat, 'living');
-  p1.position.set(4.55, ys + 0.52, 18.05);
-  p1.rotation.set(-0.22, 0.28, 0.05);
+  const p1 = buildSoftPillow(1.52, 1.06, 0.48, rustMat, 'living');
+  p1.position.set(4.55, ys + 0.44, 17.78);
+  p1.rotation.set(-0.32, 0.24, 0.04);
   G.ground.add(p1);
 
-  const p2 = buildSoftPillow(1.38, 1.02, 0.50, creamMat, 'living');
-  p2.position.set(5.95, ys + 0.46, 17.92);
-  p2.rotation.set(-0.18, -0.18, -0.04);
+  const p2 = buildSoftPillow(1.36, 0.96, 0.44, creamMat, 'living');
+  p2.position.set(5.95, ys + 0.40, 17.68);
+  p2.rotation.set(-0.28, -0.16, -0.04);
   G.ground.add(p2);
 
-  const p3 = buildSoftPillow(1.45, 1.08, 0.52, ochreMat, 'living');
-  p3.position.set(4.15, ys + 0.50, 21.85);
-  p3.rotation.set(0.05, Math.PI * 0.5 - 0.16, -0.22);
+  const p3 = buildSoftPillow(1.42, 0.98, 0.46, ochreMat, 'living');
+  p3.position.set(3.86, ys + 0.40, 21.85);
+  p3.rotation.set(0.04, Math.PI * 0.5 - 0.14, -0.34);
   G.ground.add(p3);
 
   // Soft folded cream wool throw draped over the visible north sofa seat edge
@@ -1303,16 +1303,16 @@ function makeMeadowGroundTex() {
 }
 
 function makeGravelDriveTex() {
-  return makeTiledCanvasTex(256, 8, 8, (g, s) => {
+  return makeTiledCanvasTex(512, 2, 2, (g, s) => {
     const rng = makeRng(5521);
     g.fillStyle = '#c8bca9';
     g.fillRect(0, 0, s, s);
-    // Soft compacted earth mottling
-    for (let i = 0; i < 40; i++) {
-      const x = rng() * s, y = rng() * s, r = 16 + rng() * 34;
-      const v = rng() < 0.5 ? 'rgba(165,152,135,0.22)' : 'rgba(222,212,196,0.22)';
+    // Very subtle compacted earth variation (low contrast so it never looks like a repeating grid)
+    for (let i = 0; i < 24; i++) {
+      const x = rng() * s, y = rng() * s, r = 55 + rng() * 90;
+      const v = rng() < 0.5 ? 'rgba(176,164,148,0.12)' : 'rgba(218,208,192,0.12)';
       drawWrapped(g, s, x, y, (px, py) => {
-        const gr = g.createRadialGradient(px, py, 2, px, py, r);
+        const gr = g.createRadialGradient(px, py, 6, px, py, r);
         gr.addColorStop(0, v);
         gr.addColorStop(1, 'rgba(0,0,0,0)');
         g.fillStyle = gr;
@@ -1321,12 +1321,12 @@ function makeGravelDriveTex() {
         g.fill();
       });
     }
-    // Fine gravel stones
-    for (let i = 0; i < 950; i++) {
+    // Fine speckled gravel stones
+    for (let i = 0; i < 1800; i++) {
       const x = rng() * s, y = rng() * s;
-      const r = 1.0 + rng() * 2.4;
-      const c = Math.round(115 + rng() * 115);
-      g.fillStyle = `rgba(${c + 8},${c + 2},${c - 6},${0.32 + rng() * 0.3})`;
+      const r = 1.2 + rng() * 2.6;
+      const c = Math.round(138 + rng() * 92);
+      g.fillStyle = `rgba(${c + 6},${c + 1},${c - 5},${0.20 + rng() * 0.22})`;
       drawWrapped(g, s, x, y, (px, py) => {
         g.beginPath();
         g.arc(px, py, r, 0, Math.PI * 2);
@@ -1448,15 +1448,26 @@ function buildFirewatchForestAndYard(windUniform, styleUniforms) {
     applyGroundDistanceFog(clearMat, styleUniforms);
     clearMat.needsUpdate = true;
   }
-  const driveMesh = LAND.children.find(
+  const driveMeshes = LAND.children.filter(
     ch => ch.isMesh && ch.material?.isMeshStandardMaterial && ch.material.side === THREE.DoubleSide && ch.material.color
   );
-  const fwDriveMat = driveMesh?.material;
+  const fwDriveMat = driveMeshes[0]?.material;
   if (fwDriveMat) {
     fwDriveMat.map = makeGravelDriveTex();
     fwDriveMat.color.setHex(0xcab59c);
     fwDriveMat.roughness = 0.94;
     fwDriveMat.needsUpdate = true;
+  }
+  for (const dm of driveMeshes) {
+    if (dm.geometry && !dm.geometry.attributes.uv && dm.geometry.attributes.position) {
+      const pos = dm.geometry.attributes.position;
+      const uvs = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        uvs[i * 2 + 0] = pos.getX(i) / 36;
+        uvs[i * 2 + 1] = pos.getZ(i) / 36;
+      }
+      dm.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    }
   }
 
   const pineTex = makePineBoughTex();
@@ -1940,10 +1951,10 @@ export function initFirewatchStyle() {
   // Position cool opposite fill light so the front south-east facade catches luminous blue-slate bounce
   fill.position.set(16, 12, 22);
 
-  // Crisp architectural shadows so window frames & mullions cast authentic sun patches inside
-  sun.shadow.radius = 2.0;
-  sun.shadow.bias = -0.00025;
-  sun.shadow.normalBias = 0.015;
+  // Balanced shadow bias eliminates cushion shadow-acne while keeping crisp window sun shafts
+  sun.shadow.radius = 2.6;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.035;
 
   const windUniform = { value: 0 };
   const styleUniforms = {
