@@ -117,13 +117,9 @@ window.__house = {
   renderNow: () => { renderer.shadowMap.needsUpdate = true; if (RT.renderScene) RT.renderScene(); else renderer.render(scene, camera); RT.DIRTY = 0; RT.shadowFrames = 0; },
 };
 
-// Idle-prefetch optional Timeline & Build modules after first render
+// Idle-fetch live Andes, NY weather after first render
 const idlePrefetch = window.requestIdleCallback || (cb => requestAnimationFrame(() => setTimeout(cb, 600)));
 idlePrefetch(() => {
-  setTimeout(() => {
-    loadTimelineModule();
-    loadBuildModule();
-  }, 1500);
   const wxInfo = (c, night) => c === 0 ? [night ? 'clearNight' : 'clear', 'Clear']
     : c <= 2 ? [night ? 'clearNight' : 'partly', 'Partly cloudy']
     : c === 3 ? ['overcast', 'Overcast']
