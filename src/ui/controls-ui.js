@@ -10,30 +10,14 @@ import { applySeason } from '../landscape/outdoor-living.js';
 import { updateWalls } from '../systems/cutaway.js';
 import { labels, hiGroup, select } from '../systems/labels-selection.js';
 
-// Panel collapse & More popover bootstrap
+// More popover bootstrap
 (function () {
-  var panel = document.getElementById('panel'), btn = document.getElementById('panel-toggle');
   var moreBtn = document.getElementById('more-btn'), morePop = document.getElementById('more-pop');
-  var saved = null;
-  try { saved = localStorage.getItem('lth-panel'); } catch (e) {}
   function setMore(open) {
     if (!morePop || !moreBtn) return;
     morePop.hidden = !open;
     moreBtn.setAttribute('aria-expanded', String(open));
   }
-  function set(open) {
-    panel.classList.toggle('collapsed', !open);
-    btn.setAttribute('aria-expanded', String(open));
-    btn.setAttribute('aria-label', open ? 'Hide controls' : 'Show controls');
-    if (!open) setMore(false);
-  }
-  set(saved ? saved === 'open' : !window.matchMedia('(max-width: 640px)').matches);
-  panel.querySelector('.titleblock').addEventListener('click', function (e) {
-    if (e.target.closest('a')) return;
-    var open = panel.classList.contains('collapsed');
-    set(open);
-    try { localStorage.setItem('lth-panel', open ? 'open' : 'closed'); } catch (e) {}
-  });
   if (moreBtn && morePop) {
     moreBtn.addEventListener('click', function (e) { e.stopPropagation(); setMore(morePop.hidden); });
     morePop.addEventListener('click', function (e) { e.stopPropagation(); });

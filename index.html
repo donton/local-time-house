@@ -46,97 +46,86 @@ posthog.init('phc_wYyn6HuoEnf6tXNb9fdxa8vPpSyzfd9cPkQvW8hi2LmL',{api_host:'https
 <link rel="modulepreload" href="src/landscape/outdoor-living.js">
 <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="styles/main.css?v=17">
+<link rel="stylesheet" href="styles/main.css?v=18">
 
 <div id="stage" aria-label="3D model of Local Time House"></div>
 <script>if (matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)').matches) document.body.classList.add('m'); if (matchMedia('(pointer: coarse)').matches || (matchMedia('(hover: none)').matches && navigator.maxTouchPoints > 0)) document.body.classList.add('touch-walk');</script>
 <div id="labels"></div>
 
-<aside id="panel" class="card">
-  <div class="titleblock">
-    <div class="tb-text">
-      <h1><a class="brand-link" href="https://localtimehouse.com" target="_blank" rel="noopener noreferrer"><img class="brandmark" src="brandmark.png" alt="" width="30" height="27"><img class="wordmark" src="wordmark.png" alt="Local Time House" width="1024" height="78"></a></h1>
-      <div class="meta"><span>Andes, NY</span><button id="live-pill" class="live" type="button" title="Synced to real-time Andes, NY"></button></div>
-    </div>
-    <div class="tb-actions">
-      <button id="panel-toggle" class="collapse" type="button" aria-expanded="true" aria-controls="panel-body" aria-label="Hide controls">
-        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" width="16" height="16"><path d="M213.66,165.66a8,8,0,0,1-11.32,0L128,91.31,53.66,165.66a8,8,0,0,1-11.32-11.32l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,213.66,165.66Z"/></svg>
+<header class="titleblock card" id="brand-bar">
+  <h1><a class="brand-link" href="https://localtimehouse.com" target="_blank" rel="noopener noreferrer"><img class="brandmark" src="brandmark.png" alt="" width="30" height="27"><img class="wordmark" src="wordmark.png" alt="Local Time House" width="1024" height="78"></a></h1>
+  <div class="meta"><span>Andes, NY</span><button id="live-pill" class="live" type="button" title="Synced to real-time Andes, NY"></button></div>
+</header>
+
+<aside id="panel" class="card" aria-label="Viewer controls">
+  <div class="dock-row">
+    <div class="dock-group dock-modes" role="group" aria-label="Modes">
+      <button id="btn-walk" class="mode-btn" type="button" title="Walk through — stroll room to room">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/></svg>
+        <span>Walk</span>
       </button>
-    </div>
-  </div>
-  <div id="panel-body">
-    <div class="hero-modes">
-      <button id="btn-walk" class="mode-btn" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/></svg>
-        <div class="m-tx"><b>Walk through</b><span>Stroll room to room</span></div>
-      </button>
-      <button id="btn-tour" class="mode-btn" type="button">
+      <button id="btn-tour" class="mode-btn" type="button" title="Guided tour — 15 curated stops">
         <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,168a32.06,32.06,0,0,0-31,24H72a32,32,0,0,1,0-64h96a40,40,0,0,0,0-80H72a8,8,0,0,0,0,16h96a24,24,0,0,1,0,48H72a48,48,0,0,0,0,96h97a32,32,0,1,0,31-40Zm0,48a16,16,0,1,1,16-16A16,16,0,0,1,200,216Z"/></svg>
-        <div class="m-tx"><b>Guided tour</b><span>15 curated stops</span></div>
+        <span>Tour</span>
       </button>
     </div>
-    <div class="controls">
-      <div class="row">
-        <div class="seg" role="group" aria-label="Floors">
-          <button id="fl-ground" type="button" aria-pressed="false">
-            <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M40 96 L128 52 L216 96 L128 140 Z" opacity="0.28"/><path d="M40 164 L128 208 L216 164"/></svg>
-            Floor 1
-          </button>
-          <button id="fl-both" type="button" aria-pressed="true">
-            <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M40 96 L128 52 L216 96 L128 140 Z"/><path d="M40 164 L128 208 L216 164"/></svg>
-            Floor 2
-          </button>
+    <div class="dock-sep" aria-hidden="true"></div>
+    <div class="seg" role="group" aria-label="Floors">
+      <button id="fl-ground" type="button" aria-pressed="false">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M40 96 L128 52 L216 96 L128 140 Z" opacity="0.28"/><path d="M40 164 L128 208 L216 164"/></svg>
+        Floor 1
+      </button>
+      <button id="fl-both" type="button" aria-pressed="true">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M40 96 L128 52 L216 96 L128 140 Z"/><path d="M40 164 L128 208 L216 164"/></svg>
+        Floor 2
+      </button>
+    </div>
+    <div class="dock-sep" aria-hidden="true"></div>
+    <div class="seg" role="group" aria-label="Shell">
+      <button id="wl-roof" type="button" aria-pressed="false">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M36 120 L128 44 L220 120"/><path d="M56 104 V204 a8 8 0 0 0 8 8 H192 a8 8 0 0 0 8 -8 V104"/></svg>
+        Roof
+      </button>
+      <button id="wl-up" type="button" aria-pressed="false">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M56 88 H200 V204 a8 8 0 0 1 -8 8 H64 a8 8 0 0 1 -8 -8 Z"/></svg>
+        Walls
+      </button>
+      <button id="wl-cutaway" type="button" aria-pressed="true">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M36 120 L128 44 L220 120"/><path d="M56 104 V204 a8 8 0 0 0 8 8 H192 a8 8 0 0 0 8 -8 V104"/><path d="M56 140 H200"/><path d="M128 140 V212"/></svg>
+        Cutaway
+      </button>
+    </div>
+    <div class="dock-sep" aria-hidden="true"></div>
+    <div class="dock-group">
+      <button id="btn-season" class="tog icon-tog" type="button" aria-label="Season" title="Click to cycle season">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M223.45,40.07a8,8,0,0,0-7.52-7.52C139.8,28.08,78.82,51,52.82,94a87.09,87.09,0,0,0-12.76,49c.57,15.92,5.21,32,13.79,47.85l-19.51,19.5a8,8,0,0,0,11.32,11.32l19.5-19.51C81,210.73,97.09,215.37,113,215.94q1.67.06,3.33.06A86.93,86.93,0,0,0,162,203.18C205,177.18,227.93,116.21,223.45,40.07ZM153.75,189.5c-22.75,13.78-49.68,14-76.71.77l88.63-88.62a8,8,0,0,0-11.32-11.32L65.73,179c-13.19-27-13-54,.77-76.71,22.09-36.47,74.6-56.44,141.31-54.06C210.2,114.89,190.22,167.41,153.75,189.5Z"/></svg>
+        Fall
+      </button>
+      <button id="btn-night" class="tog icon-tog" type="button" aria-label="Light" title="Click to toggle Day / Night">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>
+        Day
+      </button>
+    </div>
+    <div class="more-wrap">
+      <button id="more-btn" type="button" aria-expanded="false" aria-controls="more-pop">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" width="14" height="14"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></svg>
+        More
+      </button>
+      <div id="more-pop" hidden>
+        <div class="row">
+          <label class="lbl" for="suntime">Sun</label>
+          <div class="slider"><input id="suntime" type="range" min="6" max="19.5" step="0.25" value="14"><output id="suntime-out" for="suntime" style="width:58px">2:00 PM</output></div>
         </div>
-      </div>
-      <div class="row sep">
-        <div class="seg" role="group" aria-label="Shell">
-          <button id="wl-roof" type="button" aria-pressed="false">
-            <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M36 120 L128 44 L220 120"/><path d="M56 104 V204 a8 8 0 0 0 8 8 H192 a8 8 0 0 0 8 -8 V104"/></svg>
-            Roof
-          </button>
-          <button id="wl-up" type="button" aria-pressed="false">
-            <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M56 88 H200 V204 a8 8 0 0 1 -8 8 H64 a8 8 0 0 1 -8 -8 Z"/></svg>
-            Walls
-          </button>
-          <button id="wl-cutaway" type="button" aria-pressed="true">
-            <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M36 120 L128 44 L220 120"/><path d="M56 104 V204 a8 8 0 0 0 8 8 H192 a8 8 0 0 0 8 -8 V104"/><path d="M56 140 H200"/><path d="M128 140 V212"/></svg>
-            Cutaway
-          </button>
+        <div class="row">
+          <label class="lbl" for="explode">Explode floors</label>
+          <div class="slider"><input id="explode" type="range" min="0" max="1" step="0.01" value="0"><output id="explode-out" for="explode">0%</output></div>
         </div>
-      </div>
-      <div class="row sep">
-        <button id="btn-season" class="tog icon-tog" type="button" aria-label="Season" title="Click to cycle season">
-          <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M223.45,40.07a8,8,0,0,0-7.52-7.52C139.8,28.08,78.82,51,52.82,94a87.09,87.09,0,0,0-12.76,49c.57,15.92,5.21,32,13.79,47.85l-19.51,19.5a8,8,0,0,0,11.32,11.32l19.5-19.51C81,210.73,97.09,215.37,113,215.94q1.67.06,3.33.06A86.93,86.93,0,0,0,162,203.18C205,177.18,227.93,116.21,223.45,40.07ZM153.75,189.5c-22.75,13.78-49.68,14-76.71.77l88.63-88.62a8,8,0,0,0-11.32-11.32L65.73,179c-13.19-27-13-54,.77-76.71,22.09-36.47,74.6-56.44,141.31-54.06C210.2,114.89,190.22,167.41,153.75,189.5Z"/></svg>
-          Fall
-        </button>
-      </div>
-      <div class="row sep">
-        <button id="btn-night" class="tog icon-tog" type="button" aria-label="Light" title="Click to toggle Day / Night">
-          <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>
-          Day
-        </button>
-      </div>
-      <div class="more-wrap">
-        <button id="more-btn" type="button" aria-expanded="false" aria-controls="more-pop">
-          <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" width="14" height="14"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></svg>
-          More
-        </button>
-        <div id="more-pop" hidden>
-          <div class="row">
-            <label class="lbl" for="suntime">Sun</label>
-            <div class="slider"><input id="suntime" type="range" min="6" max="19.5" step="0.25" value="14"><output id="suntime-out" for="suntime" style="width:58px">2:00 PM</output></div>
-          </div>
-          <div class="row">
-            <label class="lbl" for="explode">Explode floors</label>
-            <div class="slider"><input id="explode" type="range" min="0" max="1" step="0.01" value="0"><output id="explode-out" for="explode">0%</output></div>
-          </div>
-          <div class="more-row">
-            <label class="tog"><input id="tg-labels" type="checkbox"> Room labels</label>
-            <div class="actions"><button id="btn-reset" class="btn subtle" type="button">Reset view</button></div>
-          </div>
-          <div id="status" role="status"></div>
-          <p class="more-tips">Drag to orbit · right-drag to pan · scroll to zoom · click rooms or glowing objects (doors, cabinets, fridge, fireplace, TV, fan, shower, car).</p>
+        <div class="more-row">
+          <label class="tog"><input id="tg-labels" type="checkbox"> Room labels</label>
+          <div class="actions"><button id="btn-reset" class="btn subtle" type="button">Reset view</button></div>
         </div>
+        <div id="status" role="status"></div>
+        <p class="more-tips">Drag to orbit · right-drag to pan · scroll to zoom · click rooms or glowing objects (doors, cabinets, fridge, fireplace, TV, fan, shower, car).</p>
       </div>
     </div>
   </div>
